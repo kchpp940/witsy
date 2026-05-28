@@ -208,71 +208,64 @@ export default class {
 
     // deep research will come with its own instructions
     let rc: GenerationResult = 'error'
+    if (userMessage.execMode === 'deepresearch') {
+      // const dpOpts = useDeepResearchMultiAgent(this.config, this.llm, this.chat, opts)
+      // this.chat.messages[0].content = this.getSystemInstructions(this.chat.messages[0].content)
+      // opts = { ...opts, ...dpOpts }
 
-    try {
-      if (userMessage.execMode === 'deepresearch') {
-        // const dpOpts = useDeepResearchMultiAgent(this.config, this.llm, this.chat, opts)
-        // this.chat.messages[0].content = this.getSystemInstructions(this.chat.messages[0].content)
-        // opts = { ...opts, ...dpOpts }
-
-        const runtime = this.config.deepresearch.runtime
-        if (runtime === 'ma') {
-          this.deepResearch = new DeepResearchMultiAgent(this.config, this.workspaceId)
-        } else if (runtime === 'al') {
-          this.deepResearch = new DeepResearchAL(this.config, this.workspaceId)
-        } else {
-          this.deepResearch = new DeepResearchMultiStep(this.config, this.workspaceId)
-        }
-        rc = await this.deepResearch.run(this.llm, this.chat, {
-          ...opts,
-          breadth: this.config.deepresearch.breadth,
-          depth: this.config.deepresearch.depth,
-          searchResults: this.config.deepresearch.searchResults,
-        })
-        
+      const runtime = this.config.deepresearch.runtime
+      if (runtime === 'ma') {
+        this.deepResearch = new DeepResearchMultiAgent(this.config, this.workspaceId)
+      } else if (runtime === 'al') {
+        this.deepResearch = new DeepResearchAL(this.config, this.workspaceId)
       } else {
+        this.deepResearch = new DeepResearchMultiStep(this.config, this.workspaceId)
+      }
+      rc = await this.deepResearch.run(this.llm, this.chat, {
+        ...opts,
+        breadth: this.config.deepresearch.breadth,
+        depth: this.config.deepresearch.depth,
+        searchResults: this.config.deepresearch.searchResults,
+      })
+      
+    } else {
 
-        // generate text
+      // generate text
+      rc = await this._prompt(opts, llmCallback)
+
+      // check if streaming is not supported
+      if (rc === 'streaming_not_supported') {
+        this.chat.disableStreaming = true
         rc = await this._prompt(opts, llmCallback)
-
-        // check if streaming is not supported
-        if (rc === 'streaming_not_supported') {
-          this.chat.disableStreaming = true
-          rc = await this._prompt(opts, llmCallback)
-        }
-
       }
-
-      // titling
-      if (rc !== 'success') {
-        opts.titling = false
-      }
-
-      // check if generator disabled plugins
-      if (hadPlugins && this.llm.plugins.length === 0) {
-        generationCallback?.('plugins_disabled')
-        this.chat.disableTools()
-      }
-
-      // check if we need to update title
-      if (opts.titling && !this.chat.hasTitle()) {
-        generationCallback?.('before_title')
-        this.chat.title = await this.getTitle() || this.chat.title
-      }
-
-    } finally {
-
-      // restore llm locale
-      if (llmLocale) {
-        setLlmLocale(llmLocale)
-        this.config.llm.forceLocale = forceLocale
-      }
-
-      // unified completion callback for all paths (success/error/stopped)
-      generationCallback?.('generation_done')
 
     }
 
+    // titling
+    if (rc !== 'success') {
+      opts.titling = false
+    }
+
+    // check if generator disabled plugins
+    if (hadPlugins && this.llm.plugins.length === 0) {
+      generationCallback?.('plugins_disabled')
+      this.chat.disableTools()
+    }
+
+    // check if we need to update title
+    if (opts.titling && !this.chat.hasTitle()) {
+      generationCallback?.('before_title')
+      this.chat.title = await this.getTitle() || this.chat.title
+    }
+
+    // restore llm locale
+    if (llmLocale) {
+      setLlmLocale(llmLocale)
+      this.config.llm.forceLocale = forceLocale
+    }
+
+    // done
+    generationCallback?.('generation_done')
     return rc
   
   }

@@ -44,6 +44,8 @@ describe('useDocRepoEvents', () => {
     expect(window.api._on).toHaveBeenCalledWith('docrepo-add-document-done', expect.any(Function))
     expect(window.api._on).toHaveBeenCalledWith('docrepo-add-document-error', expect.any(Function))
     expect(window.api._on).toHaveBeenCalledWith('docrepo-del-document-done', expect.any(Function))
+    expect(window.api._on).toHaveBeenCalledWith('docrepo-del-document-error', expect.any(Function))
+    expect(window.api._on).toHaveBeenCalledWith('docrepo-task-cancelled', expect.any(Function))
     expect(window.api.docrepo.getCurrentQueueItem).toHaveBeenCalled()
 
     wrapper.unmount()
@@ -80,7 +82,8 @@ describe('useDocRepoEvents', () => {
     await nextTick()
     await nextTick()
 
-    expect(wrapper.vm.processingItems).toEqual(['parent1'])
+    expect(wrapper.vm.processingItems).toEqual(['doc1'])
+    expect(wrapper.vm.processingParentIds).toEqual(['parent1'])
     expect(wrapper.vm.processingBases).toEqual(['base1'])
 
     wrapper.unmount()
@@ -96,6 +99,8 @@ describe('useDocRepoEvents', () => {
     expect(window.api._off).toHaveBeenCalledWith('docrepo-add-document-done', expect.any(String))
     expect(window.api._off).toHaveBeenCalledWith('docrepo-add-document-error', expect.any(String))
     expect(window.api._off).toHaveBeenCalledWith('docrepo-del-document-done', expect.any(String))
+    expect(window.api._off).toHaveBeenCalledWith('docrepo-del-document-error', expect.any(String))
+    expect(window.api._off).toHaveBeenCalledWith('docrepo-task-cancelled', expect.any(String))
   })
 
   // Note: Event handler tests would require triggering actual window.api events

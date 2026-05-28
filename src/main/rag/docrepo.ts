@@ -19,6 +19,7 @@ export default class DocumentRepository {
   processing = false
   listeners: DocRepoListener[] = []
   activeProcessingTasks = new Map<string, AbortController>()
+  silentCancelledTasks = new Set<string>()
 
   constructor(app: App) {
     this.app = app
@@ -26,6 +27,7 @@ export default class DocumentRepository {
     this.processing = false
     this.queue = []
     this.listeners = []
+    this.silentCancelledTasks = new Set()
     this.load()
   }
 
@@ -316,6 +318,10 @@ export default class DocumentRepository {
       return
     }
 
+    // Cancel any pending add/update tasks for this document before deletion
+    this.cancelTasksForDocument(baseId, docSource.uuid)
+    this.cancelTasksForDocument(baseId, docSource.origin)
+
     // add to queue for deletion
     this.queue.push({
       uuid: sourceId,
@@ -354,6 +360,10 @@ export default class DocumentRepository {
       console.warn('[rag] Child document not found for removal:', sourceId)
       return
     }
+
+    // Cancel any pending add/update tasks for this document before deletion
+    this.cancelTasksForDocument(baseId, docSource.uuid)
+    this.cancelTasksForDocument(baseId, docSource.origin)
 
     // add to queue for deletion
     this.queue.push({
@@ -476,24 +486,68 @@ export default class DocumentRepository {
 
   }
 
-  cancelTask(taskId: string): void {
-    // find the task in queue
+  cancelTask(taskId: string, silent = false): void {
     const queueIndex = this.queue.findIndex(item => item.taskId === taskId)
 
     if (queueIndex === 0) {
       const abortController = this.activeProcessingTasks.get(taskId)
       if (abortController) {
-        console.log('[rag] Aborting task:', taskId)
+        console.log('[rag] Aborting task:', taskId, 'silent:', silent)
         abortController.abort()
-        // Note: cleanup happens in notifyQueueItemResult after processing completes
       } else {
-        console.warn('[rag] Task not found:', taskId)
+        console.warn('[rag] AbortController not found for task:', taskId)
       }
+      if (silent) {
+        this.silentCancelledTasks.add(taskId)
+      }
+      this.cancelChildTasks(taskId, silent)
     } else if (queueIndex !== -1) {
-      // task is still in queue (not being processed yet)
-      console.log('[rag] Removing task from queue:', taskId)
-      this.queue.splice(queueIndex, 1)
+      console.log('[rag] Removing task from queue:', taskId, 'silent:', silent)
+      const removed = this.queue.splice(queueIndex, 1)
       this.activeProcessingTasks.delete(taskId)
+      if (!silent) {
+        emitIpcEventToAll('docrepo-task-cancelled', {
+          queueItem: removed[0],
+          queueLength: this.queueLength()
+        })
+      }
+      this.cancelChildTasks(taskId, silent)
+    }
+  }
+
+  private cancelChildTasks(parentTaskId: string, silent = false): void {
+    const parentItem = this.queue.find(item => item.taskId === parentTaskId)
+    if (!parentItem) return
+    const childTaskIds = this.queue
+      .filter(item => item.parentDocId === parentItem.uuid && item.taskId !== parentTaskId)
+      .map(item => item.taskId)
+      .filter((id): id is string => id !== undefined)
+    for (const childTaskId of childTaskIds) {
+      const childIndex = this.queue.findIndex(item => item.taskId === childTaskId)
+      if (childIndex !== -1) {
+        console.log('[rag] Removing child task from queue:', childTaskId)
+        const removed = this.queue.splice(childIndex, 1)
+        this.activeProcessingTasks.delete(childTaskId)
+        if (!silent) {
+          emitIpcEventToAll('docrepo-task-cancelled', {
+            queueItem: removed[0],
+            queueLength: this.queueLength()
+          })
+        }
+      }
+    }
+  }
+
+  cancelTasksForDocument(baseId: string, originOrUuid: string, silent = false): void {
+    const matchingTasks = this.queue.filter(item =>
+      item.baseId === baseId &&
+      (item.uuid === originOrUuid || item.origin === originOrUuid)
+    )
+
+    for (const task of matchingTasks) {
+      if (task.taskId) {
+        this.cancelTask(task.taskId, silent)
+      }
     }
   }
 
@@ -608,15 +662,30 @@ export default class DocumentRepository {
         // log
         console.log('[rag] Processing document', queueItem.operation, queueItem.origin)
 
-        // process the document based on operation
         const error = await this.processQueueItem(queueItem, base)
 
-        // remove item from queue and save
+        const wasCancelled = error !== null
+          && queueItem.taskId
+          ? this.activeProcessingTasks.get(queueItem.taskId)?.signal.aborted ?? false
+          : false
+
+        const isSilentCancelled = queueItem.taskId ? this.silentCancelledTasks.has(queueItem.taskId) : false
+        if (queueItem.taskId) {
+          this.silentCancelledTasks.delete(queueItem.taskId)
+        }
+
         this.queue.shift()
         this.save()
 
-        // notify about the result
-        this.notifyQueueItemResult(queueItem, error)
+        if (wasCancelled) {
+          if (isSilentCancelled) {
+            await this.notifyQueueItemSilentCancelled(queueItem, base)
+          } else {
+            this.notifyQueueItemCancelled(queueItem)
+          }
+        } else {
+          this.notifyQueueItemResult(queueItem, error)
+        }
 
       }
 
@@ -754,26 +823,51 @@ export default class DocumentRepository {
     }
   }
 
+  private notifyQueueItemCancelled(queueItem: DocumentQueueItem): void {
+    if (queueItem.taskId) {
+      this.activeProcessingTasks.delete(queueItem.taskId)
+    }
+
+    const payload = {
+      queueItem,
+      queueLength: this.queueLength()
+    }
+    emitIpcEventToAll('docrepo-task-cancelled', payload)
+
+    this.notifyDocumentRemoved(queueItem.origin)
+  }
+
+  private async notifyQueueItemSilentCancelled(queueItem: DocumentQueueItem, base: DocumentBaseImpl): Promise<void> {
+    if (queueItem.taskId) {
+      this.activeProcessingTasks.delete(queueItem.taskId)
+    }
+
+    if (queueItem.operation === 'add') {
+      await this.handleOperationError(queueItem, base)
+    }
+
+    this.notifyDocumentRemoved(queueItem.origin)
+  }
+
   private notifyQueueItemResult(queueItem: DocumentQueueItem, error: Error | null): void {
 
-    // Clean up abort controller
     if (queueItem.taskId) {
       this.activeProcessingTasks.delete(queueItem.taskId)
     }
 
     if (error) {
 
-      if (queueItem.fromUserAction) {
-        const payload = {
-          queueItem,
-          error: error.message,
-          queueLength: this.queueLength()
-        }
-        if (queueItem.operation === 'delete') {
-          emitIpcEventToAll('docrepo-del-document-error', payload)
-        } else {
-          emitIpcEventToAll('docrepo-add-document-error', payload)
-        }
+      this.notifyDocumentRemoved(queueItem.origin)
+
+      const payload = {
+        queueItem,
+        error: error.message,
+        queueLength: this.queueLength()
+      }
+      if (queueItem.operation === 'delete') {
+        emitIpcEventToAll('docrepo-del-document-error', payload)
+      } else {
+        emitIpcEventToAll('docrepo-add-document-error', payload)
       }
 
     } else {
@@ -784,14 +878,9 @@ export default class DocumentRepository {
       }
       if (queueItem.operation === 'delete') {
         emitIpcEventToAll('docrepo-del-document-done', payload)
-      } else {
-        emitIpcEventToAll('docrepo-add-document-done', payload)
-      }
-
-      // Notify listeners about document changes
-      if (queueItem.operation === 'delete') {
         this.notifyDocumentRemoved(queueItem.origin)
       } else {
+        emitIpcEventToAll('docrepo-add-document-done', payload)
         const docSource = this.getDocumentSource(queueItem.baseId, queueItem.uuid)
         this.notifyDocumentAdded(docSource)
       }

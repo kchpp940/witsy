@@ -54,6 +54,7 @@ const mockDocRepo = {
   getDocumentSource: vi.fn().mockReturnValue(undefined),
   addListener: vi.fn(),
   removeListener: vi.fn(),
+  cancelTasksForDocument: vi.fn(),
 }
 
 // Test document base that we can manipulate directly  
@@ -67,6 +68,7 @@ const cleanup = () => {
   vi.clearAllMocks()
   mockWatcher.on.mockReturnThis()
   mockWatcher.close.mockClear()
+  mockDocRepo.cancelTasksForDocument.mockClear()
   
   // Reset test data
   mockDocRepo.contents = [testDocBase]
@@ -413,6 +415,8 @@ test('DocMonitor handles processFileEvent for unlink operation', async () => {
   
   await monitor['processFileEvent']('/path/to/file.txt', 'unlink')
   
+  // Should first cancel any pending tasks for this file
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/path/to/file.txt', true)
   // Verify the correct DocumentRepository method was called to remove the document
   expect(mockDocRepo.removeDocumentSource).toHaveBeenCalledWith('test-base-id', 'file-doc-id')
 })
@@ -511,6 +515,9 @@ test('DocMonitor calls correct methods for child file removal', async () => {
   
   await monitor['processFileEvent']('/path/to/folder/existingfile.txt', 'unlink')
   
+  // Should first cancel any pending tasks for this file
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/path/to/folder/existingfile.txt', true)
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', 'child-file-id', true)
   // Should call removeChildDocumentSource for child files
   expect(mockDocRepo.removeChildDocumentSource).toHaveBeenCalledWith('test-base-id', 'child-file-id')
 })
@@ -529,6 +536,8 @@ test('DocMonitor calls correct methods for file move operations', async () => {
   // Simulate file move: first unlink event from original location
   await monitor['processFileEvent']('/path/to/file.txt', 'unlink')
   
+  // Should first cancel any pending tasks for this file
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/path/to/file.txt', true)
   // Should call removeDocumentSource for the root file
   expect(mockDocRepo.removeDocumentSource).toHaveBeenCalledWith('test-base-id', 'root-file-id')
   
@@ -571,6 +580,9 @@ test('DocMonitor calls correct methods for unlinkDir operation', async () => {
   
   await monitor['processDirectoryEvent']('/path/to/folder', 'unlinkDir')
   
+  // Should first cancel any pending tasks for this directory
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/path/to/folder', true)
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', 'folder-doc-id', true)
   // Should call removeDocumentSource for the deleted folder
   expect(mockDocRepo.removeDocumentSource).toHaveBeenCalledWith('test-base-id', 'folder-doc-id')
 })
@@ -587,6 +599,12 @@ test('DocMonitor calls correct methods for unlinkDir with subdirectories', async
   
   await monitor['processDirectoryEvent']('/path/to/folder', 'unlinkDir')
   
+  // Should first cancel any pending tasks for the main directory
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/path/to/folder', true)
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', 'folder-doc-id-1', true)
+  // Should also cancel tasks for subdirectory
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/path/to/folder', true)
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', 'folder-doc-id-3', true)
   // Should remove both the exact match and the subdirectory
   expect(mockDocRepo.removeDocumentSource).toHaveBeenCalledWith('test-base-id', 'folder-doc-id-1')
   expect(mockDocRepo.removeDocumentSource).toHaveBeenCalledWith('test-base-id', 'folder-doc-id-3')
@@ -677,6 +695,9 @@ test('Integration test: full unlinkDir flow calls removeDocumentSource', async (
   // Directly test the processDirectoryEvent method (bypassing debouncing for test speed)
   await monitor['processDirectoryEvent']('/Users/testuser/Documents/MyProject', 'unlinkDir')
   
+  // Should first cancel any pending tasks for this directory
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', '/Users/testuser/Documents/MyProject', true)
+  expect(mockDocRepo.cancelTasksForDocument).toHaveBeenCalledWith('test-base-id', 'folder-doc-id', true)
   // Verify that removeDocumentSource was called with the correct parameters
   expect(mockDocRepo.removeDocumentSource).toHaveBeenCalledWith('test-base-id', 'folder-doc-id')
   

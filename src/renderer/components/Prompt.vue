@@ -92,8 +92,8 @@
 
       </template>
 
-      <ButtonIcon class="send-stop" @click="isGenerating ? onStopPrompting() : onSendPrompt()">
-        <XIcon class="icon stop" v-if="isGenerating" />
+      <ButtonIcon class="send-stop" @click="(promptingState !== 'idle' || isGenerating) ? onStopPrompting() : onSendPrompt()">
+        <XIcon class="icon stop" :class="{ canceling: promptingState === 'canceling' }" v-if="promptingState !== 'idle' || isGenerating" />
         <ArrowUpIcon class="icon send" :class="{ disabled: !prompt.length }" v-else />
       </ButtonIcon>
 
@@ -375,6 +375,18 @@ const isProcessing = computed(() => {
   return processing.value || props.processing
 })
 
+type PromptingState = 'idle' | 'prompting' | 'canceling'
+const promptingState = ref<PromptingState>('idle')
+
+// Watch for changes in message transient state
+watch(() => props.chat?.lastMessage()?.transient, (isTransient) => {
+  if (isTransient && promptingState.value === 'idle') {
+    promptingState.value = 'prompting'
+  } else if (!isTransient && promptingState.value !== 'idle') {
+    promptingState.value = 'idle'
+  }
+})
+
 const expertsMenuItems = computed(() => {
   return store.experts
     .filter((e) => e.state === 'enabled')
@@ -450,7 +462,7 @@ const isFavoriteModel = computed(() => llmManager.isFavoriteModel(props.chat?.en
 
 // Escape key to abort generation (document-level)
 const onEscapeKey = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && props.isGenerating) {
+  if (event.key === 'Escape' && (promptingState.value === 'prompting' || props.isGenerating)) {
     onStopPrompting()
     event.preventDefault()
     event.stopPropagation()
@@ -614,8 +626,8 @@ const setExpert = (xpert: Expert) => {
 
 const onSendPrompt = () => {
 
-  // do not send if already generating
-  if (props.isGenerating) {
+  // do not send if already prompting
+  if (promptingState.value !== 'idle') {
     return
   }
 
@@ -643,6 +655,7 @@ const onSendPrompt = () => {
 }
 
 const onStopPrompting = () => {
+  promptingState.value = 'canceling'
   emit('stop', null)
 }
 
@@ -1722,7 +1735,9 @@ defineExpose({
         background-color: var(--color-surface-high);
       }
 
-      &:has(.stop) {
+      &:has(.canceling) {
+        opacity: 0.6;
+        cursor: not-allowed;
         svg {
           animation: pulse 1.5s ease-in-out infinite;
         }

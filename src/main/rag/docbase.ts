@@ -82,28 +82,35 @@ export default class DocumentBaseImpl {
       source = new DocumentSourceImpl(uuid, type, url, opts?.title)
     }
 
-    // add if
     if (type === 'folder') {
 
-      // we add first so container is visible
       this.documents.push(source)
       opts?.callback?.()
-      await this.addFolder(source, opts)
+      try {
+        await this.addFolder(source, opts)
+      } catch (error) {
+        this.documents = this.documents.filter(d => d.uuid !== source.uuid)
+        opts?.callback?.()
+        throw error
+      }
 
     } else if (type === 'sitemap') {
 
-      // we add first so container is visible
       this.documents.push(source)
       opts?.callback?.()
-      await this.addSitemap(source, opts)
+      try {
+        await this.addSitemap(source, opts)
+      } catch (error) {
+        this.documents = this.documents.filter(d => d.uuid !== source.uuid)
+        opts?.callback?.()
+        throw error
+      }
 
     } else {
 
-      // we add first so container is visible
       this.documents.push(source)
       opts?.callback?.()
 
-      // we add only when it's done
       try {
         await this.addDocument(source, opts)
       } catch (error) {
@@ -256,11 +263,16 @@ export default class DocumentBaseImpl {
       // finalize
       await this.db.commitTransaction()
     } catch (error) {
-      // Cancel transaction on error or cancellation
       try {
         this.db.cancelTransaction()
       } catch (cancelError) {
         console.error('[rag] Error cancelling transaction:', cancelError)
+      }
+      try {
+        await this.connect()
+        await this.db.delete(source.uuid)
+      } catch (cleanupError) {
+        console.error('[rag] Error cleaning up vectors after failure:', cleanupError)
       }
       throw error
     }
@@ -329,10 +341,16 @@ export default class DocumentBaseImpl {
 
   async deleteDocumentSource(docId: string, callback?: VoidFunction): Promise<void> {
 
-    // find the document
     const index = this.documents.findIndex(d => d.uuid == docId)
     if (index === -1) {
-      throw new Error('Document not found')
+      console.warn('[rag] Document not found for deletion, cleaning up vectors:', docId)
+      try {
+        await this.connect()
+        await this.db.delete(docId)
+      } catch (cleanupError) {
+        console.error('[rag] Error cleaning up vectors for missing document:', cleanupError)
+      }
+      return
     }
 
     // list the database documents
@@ -395,7 +413,14 @@ export default class DocumentBaseImpl {
     }
 
     if (!parentDoc || childIndex === -1) {
-      throw new Error('Child document not found in any folder')
+      console.warn('[rag] Child document not found for deletion, cleaning up vectors:', docId)
+      try {
+        await this.connect()
+        await this.db.delete(docId)
+      } catch (cleanupError) {
+        console.error('[rag] Error cleaning up vectors for missing child document:', cleanupError)
+      }
+      return
     }
 
     // delete from the database

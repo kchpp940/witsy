@@ -61,10 +61,6 @@ export default class AgentWorkflowExecutor extends AgentExecutorBase {
     // we need to store each step output
     const outputs: string[] = []
 
-    // set llm locale - declared outside try so finally can access
-    let llmLocale = null
-    const forceLocale = this.config.llm.forceLocale
-
     try {
 
       // create system message if not exists
@@ -87,6 +83,8 @@ export default class AgentWorkflowExecutor extends AgentExecutorBase {
       }
       
       // set llm locale
+      let llmLocale = null
+      const forceLocale = this.config.llm.forceLocale
       if (this.agent.locale) {
         llmLocale = getLlmLocale()
         setLlmLocale(this.agent.locale)
@@ -283,6 +281,12 @@ export default class AgentWorkflowExecutor extends AgentExecutorBase {
         opts.chat.title = title
       }
 
+      // restore llm locale
+      if (llmLocale) {
+        setLlmLocale(llmLocale)
+        this.config.llm.forceLocale = forceLocale
+      }
+
       // save
       run.status = 'success'
       run.updatedAt = Date.now()
@@ -309,34 +313,10 @@ export default class AgentWorkflowExecutor extends AgentExecutorBase {
         this.saveRun(run)
       }
 
-    } finally {
-
-      // restore llm locale
-      if (llmLocale) {
-        setLlmLocale(llmLocale)
-        this.config.llm.forceLocale = forceLocale
-      }
-
-      // ensure all assistant messages are properly terminated (persist to content)
-      for (const msg of run.messages) {
-        if (msg.role === 'assistant' && msg.transient) {
-          msg.appendText({ type: 'content', text: '', done: true })
-        }
-      }
-
-      // also clean up chat messages if applicable
-      if (opts?.chat) {
-        for (const msg of opts.chat.messages) {
-          if (msg.role === 'assistant' && msg.transient) {
-            msg.appendText({ type: 'content', text: '', done: true })
-          }
-        }
-      }
-
-      // done - unified completion callback for all paths (success/error/stopped)
-      generationCallback?.('generation_done')
     }
 
+    // done
+    generationCallback?.('generation_done')
     return run
 
   }

@@ -250,19 +250,7 @@ export default class Message extends MessageBase implements IMessage {
   }
 
   clearToolCalls(): void {
-    // remove incomplete tool calls (not done) from content
-    const incompleteToolIds = this.toolCalls
-      .filter(tc => !tc.done)
-      .map(tc => tc.id)
-    
-    if (incompleteToolIds.length > 0) {
-      for (const toolId of incompleteToolIds) {
-        this.content = this.content.replace(`<tool id="${toolId}"></tool>`, '')
-      }
-    }
-    
-    // keep only completed tool calls
-    this.toolCalls = this.toolCalls.filter(tc => tc.done)
+    this.toolCalls = []
   }
 
   delete(): void {

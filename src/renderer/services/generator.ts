@@ -250,15 +250,12 @@ export default class Generator {
     
     } finally {
 
-      // make sure the message is terminated correctly (persist to content)
+      // make sure the message is terminated correctly
       // https://github.com/Kochava-Studios/witsy/issues/104
       if (response.transient) {
         console.warn('Response is still transient. Appending empty text.')
         response.appendText({ type: 'content', text: '', done: true })
       }
-
-      // send final done callback to unify all completion paths (success/error/stopped)
-      llmCallback?.call(null, { type: 'content', text: '', done: true })
 
     }
 
@@ -401,6 +398,7 @@ export default class Generator {
         return 'error'
       }
     } else {
+      llmCallback?.call(null, { type: 'content', text: null, done: true })
       return 'stopped'
     }
   }

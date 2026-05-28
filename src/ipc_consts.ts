@@ -361,6 +361,7 @@ export type IpcSignal =
   | 'docrepo-add-document-error'  // Document add failed
   | 'docrepo-del-document-done'   // Document deleted
   | 'docrepo-del-document-error'  // Document delete failed
+  | 'docrepo-task-cancelled'      // Task cancelled by user
   // Workspaces & agents
   | 'workspaces-updated'          // Workspaces list changed
   | 'agents-updated'              // Agents list changed
