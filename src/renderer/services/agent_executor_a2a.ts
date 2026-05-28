@@ -115,10 +115,28 @@ export default class AgentA2AExecutor extends AgentExecutorBase {
         this.saveRun(run)
       }
 
+    } finally {
+
+      // ensure all assistant messages are properly terminated (persist to content)
+      for (const msg of run.messages) {
+        if (msg.role === 'assistant' && msg.transient) {
+          msg.appendText({ type: 'content', text: '', done: true })
+        }
+      }
+
+      // also clean up chat messages if applicable
+      if (opts?.chat) {
+        for (const msg of opts.chat.messages) {
+          if (msg.role === 'assistant' && msg.transient) {
+            msg.appendText({ type: 'content', text: '', done: true })
+          }
+        }
+      }
+
+      // done - unified completion callback for all paths (success/error/stopped)
+      generationCallback?.('generation_done')
     }
 
-    // done
-    generationCallback?.('generation_done')
     return run
 
   }

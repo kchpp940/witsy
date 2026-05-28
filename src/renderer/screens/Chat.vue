@@ -24,7 +24,7 @@ import useTipsManager from '@renderer/utils/tips_manager'
 import { createAgentExecutor, isAgentConversation } from '@services/agent_utils'
 import Assistant from '@services/assistant'
 import { saveFileContents } from '@services/download'
-import { GenerationEvent } from '@services/generator'
+import { GenerationEvent, GenerationResult } from '@services/generator'
 import { t } from '@services/i18n'
 import LlmUtils from '@services/llm_utils'
 import LlmFactory from '@services/llms/llm'
@@ -678,12 +678,18 @@ const onSendPrompt = async (params: SendPromptParams) => {
     return llmManager.isComputerUseModel(session.assistant.chat.engine, session.assistant.chat.model)
   }
 
-  // create abort controller for this session
+  // cleanup any existing abort controller before creating a new one
+  if (session.abortController) {
+    session.abortController.abort()
+    session.abortController = null
+  }
   session.abortController = new AbortController()
   setSessionStatus(sessionChatId, 'generating')
 
+  let result: GenerationResult = 'error'
+
   // prompt
-  const rc = await session.assistant.prompt(prompt, {
+  result = await session.assistant.prompt(prompt, {
     model: session.assistant.chat.model,
     instructions: instructions || session.assistant.chat.instructions,
     attachments: attachments || [],
@@ -732,27 +738,10 @@ const onSendPrompt = async (params: SendPromptParams) => {
       tipsManager.showTip('pluginsDisabled')
     } else if (event === 'before_title') {
       store.saveHistory()
+    } else if (event === 'generation_done') {
+      finishGeneration(sessionChatId, session, result, isUsingComputer)
     }
   })
-
-  // for computer use
-  if (isUsingComputer()) {
-    window.api.computer.close()
-  }
-
-  // done with deep research (only for active session)
-  if (rc === 'success' && sessionChatId === activeSessionId.value) {
-    chatArea.value?.setDeepResearch(false)
-  }
-
-  // generation complete - update status and cleanup if not active
-  setSessionStatus(sessionChatId, 'idle')
-  if (sessionChatId !== activeSessionId.value) {
-    delete sessions.value[sessionChatId]
-  }
-
-  // save
-  store.saveHistory()
 
 }
 
@@ -791,14 +780,19 @@ const runAgent = async (agent: Agent, values: Record<string, string>, a2aContext
   if (!session) return
   const sessionChatId = session.assistant.chat.uuid
 
-  // create abort controller for this session
+  // cleanup any existing abort controller before creating a new one
+  if (session.abortController) {
+    session.abortController.abort()
+    session.abortController = null
+  }
   session.abortController = new AbortController()
   setSessionStatus(sessionChatId, 'generating')
 
   // create executor for this agent
   const executor = createAgentExecutor(store.config, store.workspace.uuid, agent)
 
-  await executor.run('manual', values, {
+  // run agent and capture the final result
+  const run = await executor.run('manual', values, {
     streaming: true,
     ephemeral: false,
     model: session.assistant.chat.model,
@@ -826,18 +820,18 @@ const runAgent = async (agent: Agent, values: Record<string, string>, a2aContext
 
     } else if (event === 'before_title') {
       store.saveHistory()
+    } else if (event === 'generation_done') {
+      // agent path: final cleanup happens below after run() returns with status
     }
-
   })
 
-  // generation complete - update status and cleanup if not active
-  setSessionStatus(sessionChatId, 'idle')
-  if (sessionChatId !== activeSessionId.value) {
-    delete sessions.value[sessionChatId]
-  }
+  // convert agent run status to generation result for unified cleanup
+  const genResult: GenerationResult =
+    run.status === 'success' ? 'success' :
+    run.status === 'canceled' ? 'stopped' : 'error'
 
-  // save
-  store.saveHistory()
+  // unified cleanup - same entry point for all generation paths
+  finishGeneration(sessionChatId, session, genResult, () => false)
 
 }
 
@@ -925,6 +919,44 @@ const onResendAfterEdit = async (payload: { message: Message, newContent: string
 
   }
 
+}
+
+const finishGeneration = (sessionChatId: string, session: ChatSession, result: GenerationResult, isUsingComputer: () => boolean) => {
+
+  // computer use
+  if (isUsingComputer()) {
+    window.api.computer.close()
+  }
+
+  // deep research (only for active session)
+  if (result === 'success' && sessionChatId === activeSessionId.value) {
+    chatArea.value?.setDeepResearch(false)
+  }
+
+  // clear incomplete tool calls
+  const lastMessage = session.assistant.chat.lastMessage()
+  if (lastMessage?.role === 'assistant') {
+    lastMessage.clearToolCalls()
+  }
+
+  // release abort controller so next generation won't reuse it
+  session.abortController = null
+
+  // session status → idle (drives Prompt button state via isGenerating)
+  setSessionStatus(sessionChatId, 'idle')
+
+  // clear latestChunk for MessageList rendering
+  if (sessionChatId === activeSessionId.value) {
+    latestChunk.value = null
+  }
+
+  // cleanup non-active session
+  if (sessionChatId !== activeSessionId.value) {
+    delete sessions.value[sessionChatId]
+  }
+
+  // persist history (including stopped generations)
+  store.saveHistory()
 }
 
 const onStopGeneration = async () => {
