@@ -119,9 +119,9 @@ const installMenu = () => {
     quickPrompt: PromptAnywhere.open,
     openMain: window.openMainWindow,
     scratchpad: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } }),
-    settings: window.openSettingsWindow,
-    studio: window.openDesignStudioWindow,
-    forge: window.openAgentForgeWindow,
+    settings: () => window.openMainWindow({ queryParams: { view: 'settings' } }),
+    studio: () => window.openMainWindow({ queryParams: { view: 'studio' } }),
+    forge: () => window.openMainWindow({ queryParams: { view: 'agents' } }),
     backupExport: async () => await backup.exportBackup(app),
     backupImport: async () => await backup.importBackup(app, quitApp),
     importMarkdown: async () => await importMarkdown(app, settings.workspaceId),
@@ -137,11 +137,11 @@ const registerShortcuts = () => {
     command: () => Commander.initCommand(app),
     readaloud: () => ReadAloud.read(app),
     dictation: Dictation.initDictation,
-    audioBooth: window.openAudioBooth,
+    audioBooth: () => window.openMainWindow({ queryParams: { view: 'booth' } }),
     scratchpad: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } }),
-    realtime: window.openRealtimeChatWindow,
-    studio: window.openDesignStudioWindow,
-    forge: window.openAgentForgeWindow,
+    realtime: () => window.openMainWindow({ queryParams: { view: 'voice-mode' } }),
+    studio: () => window.openMainWindow({ queryParams: { view: 'studio' } }),
+    forge: () => window.openMainWindow({ queryParams: { view: 'agents' } }),
   });
   keyMonitor?.reload();
 }
@@ -262,11 +262,11 @@ app.whenReady().then(async () => {
       command: { onDown: () => {}, onUp: () => Commander.initCommand(app) },
       readaloud: { onDown: () => {}, onUp: () => ReadAloud.read(app) },
       dictation: { onDown: () => dictation.onShortcutDown(), onUp: () => dictation.onShortcutUp() },
-      audioBooth: { onDown: () => {}, onUp: window.openAudioBooth },
+      audioBooth: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'booth' } }) },
       scratchpad: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } }) },
-      realtime: { onDown: () => {}, onUp: window.openRealtimeChatWindow },
-      studio: { onDown: () => {}, onUp: window.openDesignStudioWindow },
-      forge: { onDown: () => {}, onUp: window.openAgentForgeWindow },
+      realtime: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'voice-mode' } }) },
+      studio: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'studio' } }) },
+      forge: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'agents' } }) },
     });
     keyMonitor.start();
   }
@@ -309,7 +309,7 @@ app.whenReady().then(async () => {
   // dock icon is clicked and there are no other windows open.
   app.on('activate', () => {
     if (window.areAllWindowsClosed()) {
-      window.openMainWindow();
+      window.openMainWindow({ queryParams: { view: 'chat' } });
     }
   });
 
@@ -368,7 +368,7 @@ app.whenReady().then(async () => {
 
 // called when the app is already running
 app.on('second-instance', () => {
-  window.openMainWindow();
+  window.openMainWindow({ queryParams: { view: 'chat' } });
 });
 
 //

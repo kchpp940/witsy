@@ -30,6 +30,7 @@ export function useTools() {
       if (!plugin.isEnabled()) continue
       
       if ('getTools' in plugin) {
+        // Multi-tool plugin
         const pluginTools = await plugin.getTools()
         for (const pluginTool of pluginTools) {
           const normalizedTool = normalizeToToolDefinition(pluginTool)
@@ -54,6 +55,7 @@ export function useTools() {
         }
 
       } else {
+        // Single-tool plugin
         const tool: Tool = {
           id: plugin.getName(),
           name: plugin.getName(),
@@ -76,6 +78,7 @@ export function useTools() {
     
     let toolsDescription = "Available Tools:\n\n"
     
+    // Built-in tools section
     if (catalog.builtInTools.length > 0) {
       toolsDescription += "Built-in Tools:\n"
       for (const tool of catalog.builtInTools) {
@@ -84,7 +87,9 @@ export function useTools() {
       toolsDescription += "\n"
     }
     
+    // MCP tools section
     if (catalog.mcpTools.length > 0) {
+      // Group MCP tools by server
       const toolsByServer: Record<string, Tool[]> = {}
       for (const tool of catalog.mcpTools) {
         const serverName = tool.plugin.getName ? tool.plugin.getName() : 'MCP Server'
@@ -116,6 +121,6 @@ export function useTools() {
   return {
     getAllAvailableTools,
     getToolsForGeneration,
-    getToolIds,
+    getToolIds
   }
 }

@@ -5,7 +5,6 @@ import { GetChatEnginesOpts, ILlmManager, ToolSelection } from 'types/llm'
 import defaults from '@root/defaults/settings.json'
 import { imageFormats, textFormats, parseableTextFormats } from '@models/attachment'
 import { PluginInstance, PluginsList } from '../plugins/plugins'
-import { mcpStore } from '../mcp_store'
 import { store } from '../store'
 import { getFallbackModel as getAnthropicFallbackModel, isSpecializedModel as isSpecialAnthropicModel } from './anthropic'
 import { favoriteMockEngine } from './consts'
@@ -524,9 +523,6 @@ export default class LlmManagerBase implements ILlmManager {
     // clear
     engine.clearPlugins()
 
-    // get disabled MCP tool IDs (from auth-error or connection-error servers)
-    const disabledToolIds = mcpStore.getDisabledToolIds()
-
     // add skills
     if (this.config.plugins.skills.enabled) {
       const { default: SkillsPlugin } = await import('../plugins/skills')
@@ -548,31 +544,13 @@ export default class LlmManagerBase implements ILlmManager {
 
       // if no filters add
       if (areAllToolsEnabled(toolSelection)) {
-        // For MCP plugin, we need to check for disabled tools even when all tools are enabled
-        if ('getTools' in plugin && pluginName === 'mcp') {
-          const pluginTools = await plugin.getTools()
-          let hasEnabledTools = false
-          for (const pluginTool of pluginTools) {
-            const name = 'function' in pluginTool ? pluginTool.function.name : pluginTool.name
-            if (!disabledToolIds.includes(name)) {
-              hasEnabledTools = true
-              if (plugin instanceof llm.MultiToolPlugin) {
-                plugin.enableTool(name)
-              }
-            }
-          }
-          if (hasEnabledTools) {
-            engine.addPlugin(plugin)
-          }
-        } else {
-          engine.addPlugin(plugin)
-        }
+        engine.addPlugin(plugin)
         continue
       }
 
       // single-tool plugins is easy
       if (!('getTools' in plugin)) {
-        if (toolSelection.includes(plugin.getName()) && !disabledToolIds.includes(plugin.getName())) {
+        if (toolSelection.includes(plugin.getName())) {
           engine.addPlugin(plugin)
         }
         continue
@@ -586,10 +564,6 @@ export default class LlmManagerBase implements ILlmManager {
         // legacy: return { function: {...} }[]
         // modern: return { name, description, parameters }
         const name = 'function' in pluginTool ? pluginTool.function.name : pluginTool.name
-        
-        // skip disabled tools
-        if (disabledToolIds.includes(name)) continue
-        
         if (toolSelection.includes(name)) {
 
           let instance: PluginInstance = customPluginsAdded[pluginName]

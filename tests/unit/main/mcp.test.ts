@@ -143,7 +143,7 @@ test('Initialization', async () => {
     expect.objectContaining({ uuid: '2345-6789-0abc', tools: undefined }),
     expect.objectContaining({ uuid: '4567-890a-bcde', tools: undefined }),
     expect.objectContaining({ uuid: 's1', tools: undefined }),
-  ], logs: {}, serverErrors: {} })
+  ], logs: {} })
   expect(mcp.getServers()).toStrictEqual([
     { uuid: '1234-5678-90ab', registryId: '1234-5678-90ab', state: 'enabled', type: 'stdio', command: 'node', url: 'script.js', cwd: 'cwd1', env: { KEY: 'value' }, oauth: null, toolSelection: null },
     { uuid: '2345-6789-0abc', registryId: '2345-6789-0abc', state: 'enabled', type: 'sse', url: 'http://localhost:3000', oauth: null, toolSelection: null },
@@ -413,20 +413,19 @@ test('Connect', async () => {
       '4567-890a-bcde': [ 'Connected to MCP server at http://localhost:3002' ],
       's1': [],
       'mcp2': [],
-    },
-    serverErrors: {}
+    }
   })
   expect(await mcp.getLlmTools()).toStrictEqual([
-    { name: 'tool1', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }], mcp_server_uuid: '1234-5678-90ab' },
-    { name: 'tool2', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }], mcp_server_uuid: '1234-5678-90ab' },
-    { name: 'tool3', description: 'tool3 description', parameters: [], mcp_server_uuid: '1234-5678-90ab' },
-    { name: 'tool1_1', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }], mcp_server_uuid: '2345-6789-0abc' },
-    { name: 'tool2_1', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }], mcp_server_uuid: '2345-6789-0abc' },
-    { name: 'tool3_1', description: 'tool3 description', parameters: [], mcp_server_uuid: '2345-6789-0abc' },
-    { name: 'tool2_2', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }], mcp_server_uuid: '4567-890a-bcde' },
-    { name: 'tool1_3', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }], mcp_server_uuid: 's1' },
-    { name: 'tool2_3', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }], mcp_server_uuid: 's1' },
-    { name: 'tool3_3', description: 'tool3 description', parameters: [], mcp_server_uuid: 's1' },
+    { name: 'tool1', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }] },
+    { name: 'tool2', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }] },
+    { name: 'tool3', description: 'tool3 description', parameters: [] },
+    { name: 'tool1_1', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }] },
+    { name: 'tool2_1', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }] },
+    { name: 'tool3_1', description: 'tool3 description', parameters: [] },
+    { name: 'tool2_2', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }] },
+    { name: 'tool1_3', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }] },
+    { name: 'tool2_3', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }] },
+    { name: 'tool3_3', description: 'tool3 description', parameters: [] },
   ])
 })
 

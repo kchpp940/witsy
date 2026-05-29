@@ -169,15 +169,10 @@ onMounted(() => {
 
 const processQueryParams = (params: anyDict) => {
   console.log('[main] processing query params', JSON.stringify(params))
-  if (params.view) {
 
-    // switch and save params
-    onMode(params.view)
-    viewParams.value = params
-
-  } else if (mode.value === 'none') {
-    onMode('chat')
-  }
+  // view is always guaranteed by openMainWindow (defaults to 'chat')
+  onMode(params.view)
+  viewParams.value = params
 }
 
 // Cleanup on unmount

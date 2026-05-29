@@ -7,7 +7,6 @@ import { RealtimeAgent, RealtimeContextData, RealtimeItem, RealtimeSession } fro
 import { LlmTool, LlmToolOpenAI, MultiToolPlugin, normalizeToToolDefinition, Plugin, PluginExecutionContext, toOpenAITool } from 'multi-llm-ts'
 import { z, ZodTypeAny } from 'zod'
 import { Configuration } from 'types/config'
-import { mcpStore } from '../mcp_store'
 import { availablePlugins, enabledPlugins, PluginInstance } from '../plugins/plugins'
 import {
   RealtimeConfig,
@@ -189,9 +188,6 @@ async function buildRealtimeTools(
     return tools
   }
 
-  // Get disabled MCP tool IDs (from auth-error or connection-error servers)
-  const disabledToolIds = mcpStore.getDisabledToolIds()
-
   // Get list of enabled plugin names
   const enabled = await enabledPlugins(config, true) // include MCP
 
@@ -218,8 +214,6 @@ async function buildRealtimeTools(
         if (toolSelection !== null && !toolSelection.includes(tool.name)) {
           continue
         }
-        // Skip disabled tools
-        if (disabledToolIds.includes(tool.name)) continue
         const agentTool = convertToolToAgentsFormat(llmTool, plugin, modelId, abortSignal)
         tools.push(agentTool)
       }
@@ -231,8 +225,6 @@ async function buildRealtimeTools(
       if (toolSelection !== null && !toolSelection.includes(tool.name)) {
         continue
       }
-      // Skip disabled tools
-      if (disabledToolIds.includes(tool.name)) continue
       const agentTool = convertToolToAgentsFormat(llmTool, plugin, modelId, abortSignal)
       tools.push(agentTool)
     }

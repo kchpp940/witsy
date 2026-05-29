@@ -5,7 +5,6 @@
 import { FunctionDeclaration, FunctionResponse, GoogleGenAI, Modality, Schema, Session, Type } from '@google/genai'
 import { LlmTool, LlmToolOpenAI, MultiToolPlugin, normalizeToToolDefinition, Plugin, PluginExecutionContext, PluginTool, toOpenAITool } from 'multi-llm-ts'
 import { Configuration } from 'types/config'
-import { mcpStore } from '../mcp_store'
 import { availablePlugins, enabledPlugins, PluginInstance } from '../plugins/plugins'
 import {
   RealtimeConfig,
@@ -414,9 +413,6 @@ export class RealtimeGemini extends RealtimeEngine {
       return declarations
     }
 
-    // Get disabled MCP tool IDs (from auth-error or connection-error servers)
-    const disabledToolIds = mcpStore.getDisabledToolIds()
-
     // Get list of enabled plugin names
     const enabled = await enabledPlugins(this.config, true) // include MCP
 
@@ -443,8 +439,6 @@ export class RealtimeGemini extends RealtimeEngine {
           if (toolSelection !== null && !toolSelection.includes(tool.name)) {
             continue
           }
-          // Skip disabled tools
-          if (disabledToolIds.includes(tool.name)) continue
           const declaration = llmToolToFunctionDeclaration(llmTool)
           declarations.push(declaration)
           this.tools.set(tool.name, { tool, plugin, declaration })
@@ -457,8 +451,6 @@ export class RealtimeGemini extends RealtimeEngine {
         if (toolSelection !== null && !toolSelection.includes(tool.name)) {
           continue
         }
-        // Skip disabled tools
-        if (disabledToolIds.includes(tool.name)) continue
         const declaration = llmToolToFunctionDeclaration(llmTool)
         declarations.push(declaration)
         this.tools.set(tool.name, { tool, plugin, declaration })

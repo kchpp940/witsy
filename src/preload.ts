@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld(
       hideWindowButtons: (): void => { return ipcRenderer.send(IPC.MAIN_WINDOW.HIDE_WINDOW_BUTTONS) },
       showWindowButtons: (): void => { return ipcRenderer.send(IPC.MAIN_WINDOW.SHOW_WINDOW_BUTTONS) },
       moveWindow: (deltaX: number, deltaY: number): void => { return ipcRenderer.send(IPC.MAIN_WINDOW.MOVE_WINDOW, { deltaX, deltaY }) },
+      openView: (queryParams: anyDict): void => { return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, queryParams) },
     },
     debug: {
       isDebug: process.env.DEBUG === '1' || process.env.NODE_ENV === 'development',
@@ -117,7 +118,9 @@ contextBridge.exposeInMainWorld(
       openInExplorer: (filePath: string): { success: boolean; error?: string } => { return ipcRenderer.sendSync(IPC.FILE.OPEN_IN_EXPLORER, filePath) },
     },
     settings: {
-      open: (payload?: OpenSettingsPayload): void => { return ipcRenderer.send(IPC.SETTINGS.OPEN, payload) },
+      open: (payload?: OpenSettingsPayload): void => {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'settings', ...payload });
+      },
     },
     clipboard: {
       readText: (): string => { return ipcRenderer.sendSync(IPC.CLIPBOARD.READ_TEXT) },
@@ -153,7 +156,9 @@ contextBridge.exposeInMainWorld(
       openAutomationSettings: (): Promise<void> => { return ipcRenderer.invoke(IPC.PERMISSIONS.OPEN_AUTOMATION_SETTINGS) },
     },
     chat: {
-      open: (chatid: string): void => { return ipcRenderer.send(IPC.CHAT.OPEN, chatid) },
+      open: (chatid: string): void => {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'chat', chatId: chatid });
+      },
     },
     commands: {
       load: (): Command[] => { return JSON.parse(ipcRenderer.sendSync(IPC.COMMANDS.LOAD)) },
@@ -179,7 +184,9 @@ contextBridge.exposeInMainWorld(
       import: (workspaceId: string): void => { return ipcRenderer.sendSync(IPC.EXPERTS.IMPORT, workspaceId) },
     },
     agents: {
-      forge(): void { return ipcRenderer.send(IPC.AGENTS.OPEN_FORGE) },
+      forge(): void {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'agents' });
+      },
       list: (workspaceId: string): any[] => { return JSON.parse(ipcRenderer.sendSync(IPC.AGENTS.LIST, workspaceId)).map((a: any) => Agent.fromJson(a)) },
       load(workspaceId: string, agentId: string): Agent|null { return JSON.parse(ipcRenderer.sendSync(IPC.AGENTS.LOAD, JSON.stringify({ workspaceId, agentId }))) },
       save(workspaceId: string, agent: Agent): boolean { return ipcRenderer.sendSync(IPC.AGENTS.SAVE, JSON.stringify({ workspaceId, agent })) },
@@ -195,7 +202,9 @@ contextBridge.exposeInMainWorld(
       getApiBasePath: (): string => ipcRenderer.sendSync(IPC.AGENTS.GET_API_BASE_PATH),
     },
     docrepo: {
-      open(create?: boolean): void { return ipcRenderer.send(IPC.DOCREPO.OPEN, create) },
+      open(create?: boolean): void {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'docrepos', create });
+      },
       list(workspaceId: string): DocumentBase[] { return JSON.parse(ipcRenderer.sendSync(IPC.DOCREPO.LIST, workspaceId)) },
       connect(baseId: string): void { return ipcRenderer.send(IPC.DOCREPO.CONNECT, baseId) },
       disconnect(): void { return ipcRenderer.send(IPC.DOCREPO.DISCONNECT) },
@@ -255,7 +264,9 @@ contextBridge.exposeInMainWorld(
     },
     scratchpad: {
       create: (workspaceId: string, text: string): string => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.CREATE, { workspaceId, text }) },
-      open: (workspaceId: string, uuid: string): void => { return ipcRenderer.send(IPC.SCRATCHPAD.OPEN, { workspaceId, uuid }) },
+      open: (workspaceId: string, uuid: string): void => {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'scratchpad', scratchpadId: uuid, workspaceId });
+      },
       list: (workspaceId: string): any[] => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.LIST, workspaceId) },
       load: (workspaceId: string, uuid: string): any => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.LOAD, { workspaceId, uuid }) },
       save: (workspaceId: string, data: any): boolean => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.SAVE, { workspaceId, data }) },
@@ -308,10 +319,14 @@ contextBridge.exposeInMainWorld(
       },
     },
     studio: {
-      start: (): void => { return ipcRenderer.send(IPC.STUDIO.START) },
+      start: (): void => {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'studio' });
+      },
     },
     voiceMode: {
-      start: (): void => { return ipcRenderer.send(IPC.VOICE_MODE.START) },
+      start: (): void => {
+        return ipcRenderer.send(IPC.MAIN_WINDOW.OPEN, { view: 'voice-mode' });
+      },
     },
     backup: {
       export: (): boolean => { return ipcRenderer.sendSync(IPC.BACKUP.EXPORT) },

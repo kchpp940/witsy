@@ -373,6 +373,7 @@ declare global {
         hideWindowButtons(): void
         showWindowButtons(): void
         moveWindow(deltaX: number, deltaY: number): void
+        openView(queryParams: anyDict): void
       }
       debug: {
         isDebug: boolean

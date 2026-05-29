@@ -36,7 +36,7 @@ export default class {
     if (!this.tray) {
       this.tray = new Tray(this.getIcon());
       this.tray.on('right-click', () => {
-        window.openMainWindow();
+        window.openMainWindow({ queryParams: { view: 'chat' } });
       });
     }
 
@@ -136,17 +136,17 @@ export default class {
       {
         label: t('tray.menu.designStudio'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.studio),
-        click: () => window.openDesignStudioWindow(),
+        click: () => window.openMainWindow({ queryParams: { view: 'studio' } }),
       },
       {
         label: t('tray.menu.audioBooth'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.audioBooth),
-        click: () => window.openAudioBooth(),
+        click: () => window.openMainWindow({ queryParams: { view: 'booth' } }),
       },
       {
         label: t('tray.menu.voiceMode'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.realtime),
-        click: () => window.openRealtimeChatWindow(),
+        click: () => window.openMainWindow({ queryParams: { view: 'voice-mode' } }),
       },
       {
         type: 'separator'
@@ -166,7 +166,7 @@ export default class {
       },
       {
         label: t('tray.menu.settings'),
-        click: () => window.openSettingsWindow()
+        click: () => window.openMainWindow({ queryParams: { view: 'settings' } })
       },
     ])
 

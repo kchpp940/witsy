@@ -22,6 +22,7 @@ export const MAIN_WINDOW = {
   HIDE_WINDOW_BUTTONS: 'main-window-hide-buttons',
   SHOW_WINDOW_BUTTONS: 'main-window-show-buttons',
   MOVE_WINDOW: 'main-window-move',
+  OPEN: 'main-window-open',
 } as const;
 
 export const DEBUG = {
@@ -96,7 +97,6 @@ export const EXPERTS = {
 } as const;
 
 export const AGENTS = {
-  OPEN_FORGE: 'agents-open-forge',
   LIST: 'agents-list',
   LOAD: 'agents-load',
   SAVE: 'agents-save',
@@ -113,7 +113,6 @@ export const AGENTS = {
 } as const;
 
 export const DOCREPO = {
-  OPEN: 'docrepo-open',
   LIST: 'docrepo-list',
   CONNECT: 'docrepo-connect',
   DISCONNECT: 'docrepo-disconnect',
@@ -154,10 +153,6 @@ export const SHORTCUTS = {
   UNREGISTER: 'shortcuts-unregister',
   IS_NATIVE_SUPPORTED: 'shortcuts-is-native-supported',
   IS_VALID_NATIVE: 'shortcuts-is-valid-native',
-} as const;
-
-export const CHAT = {
-  OPEN: 'chat-open',
 } as const;
 
 export const ANYWHERE = {
@@ -213,7 +208,6 @@ export const MCP = {
 } as const;
 
 export const SCRATCHPAD = {
-  OPEN: 'scratchpad-open',
   CREATE: 'scratchpad-create',
   LIST: 'scratchpad-list',
   LOAD: 'scratchpad-load',
@@ -259,18 +253,6 @@ export const SKILLS = {
   UNINSTALL: 'skills-uninstall',
   CREATE: 'skills-create',
   UPDATE: 'skills-update',
-} as const;
-
-export const STUDIO = {
-  START: 'studio-start',
-} as const;
-
-export const VOICE_MODE = {
-  START: 'voice-mode-start',
-} as const;
-
-export const SETTINGS = {
-  OPEN: 'settings-open',
 } as const;
 
 export const BACKUP = {
@@ -367,9 +349,6 @@ export type IpcSignal =
   | 'agent-run-update'            // Agent run status update
   // MCP
   | 'mcp-servers-updated'         // MCP servers list changed
-  | 'mcp-server-status-changed'   // Single MCP server status changed (connected/disconnected/error)
-  | 'mcp-tool-cache-invalidated'  // MCP tool cache was invalidated for a server
-  | 'mcp-tool-call-failed'        // MCP tool call failed with an error
   // Ollama
   | 'ollama-download-progress'    // Ollama model download progress
   | 'ollama-download-complete'    // Ollama model download complete

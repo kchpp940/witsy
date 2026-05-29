@@ -19,8 +19,6 @@ import PromptAnywhere from './screens/PromptAnywhere.vue'
 import ReadAloud from './screens/ReadAloud.vue'
 import RealtimeChat from './screens/RealtimeChat.vue'
 import i18n, { i18nLlm, t } from './services/i18n'
-import { mcpStore, registerMcpIpcListeners } from './services/mcp_store'
-import { registerToolCallIpcListeners } from './services/tool_call_tracker'
 import { store } from './services/store'
 
 // events
@@ -56,6 +54,9 @@ const queryParams = computed(() => {
   const queryParams: strDict = {};
   for (const [key, value] of params) {
     queryParams[key] = decodeURIComponent(value);
+  }
+  if (!queryParams.view) {
+    queryParams.view = 'chat';
   }
   return queryParams;
 })
@@ -132,11 +133,6 @@ onMounted(() => {
 
   // watch tint changes in store
   watch(() => [store.config.appearance.lightTint, store.config.appearance.darkTint], setTint)
-
-  // register MCP IPC listeners and initialize MCP state
-  registerMcpIpcListeners()
-  registerToolCallIpcListeners()
-  mcpStore.refreshAll()
 
 })
 

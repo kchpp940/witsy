@@ -3,15 +3,12 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { strDict } from './index'
 import { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { ToolSelection } from './llm'
-import { PluginTool } from 'multi-llm-ts'
 
 export type McpServerType = 'stdio' | 'sse' | 'http'
 
 export type McpInstallStatus = 'success' | 'api_key_missing' | 'not_found' | 'error'
 
 export type McpServerState = 'enabled' | 'disabled'
-
-export type McpServerErrorStatus = 'none' | 'connection-error' | 'auth-error'
 
 export type McpServer = {
   uuid: string | null
@@ -68,16 +65,9 @@ export type McpClaudeServer = {
 
 export type McpServerStatus = McpServer & {
   tools?: string[] | null
-  errorStatus?: McpServerErrorStatus
-  errorMessage?: string
 }
 
 export type McpStatus = {
   servers: McpServerStatus[]
   logs: { [key: string]: string[] }
-  serverErrors: Record<string, { errorStatus: McpServerErrorStatus; errorMessage: string }>
-}
-
-export type McpPluginTool = PluginTool & {
-  mcp_server_uuid: string
 }
