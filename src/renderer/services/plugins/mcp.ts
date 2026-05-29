@@ -4,6 +4,7 @@ import { PluginConfig } from './plugin'
 import { MultiToolPlugin, PluginExecutionContext, PluginTool } from 'multi-llm-ts'
 import { t } from '../i18n'
 import { executeIpcWithAbort } from './ipc_abort_helper'
+import { mcpStore } from '@services/mcp_store'
 
 export default class extends MultiToolPlugin {
 
@@ -48,7 +49,11 @@ export default class extends MultiToolPlugin {
 
   async getTools(): Promise<PluginTool[]> {
     try {
-      this.tools = await window.api.mcp.getLlmTools()
+      if (mcpStore.llmTools.length > 0) {
+        this.tools = [...mcpStore.llmTools]
+      } else {
+        this.tools = await window.api.mcp.getLlmTools()
+      }
       if (this.toolsEnabled) {
         return this.tools.filter((tool) => {
           return this.toolsEnabled.includes(tool.name)
@@ -70,9 +75,22 @@ export default class extends MultiToolPlugin {
 
   async execute(context: PluginExecutionContext, parameters: anyDict): Promise<anyDict> {
 
-    // avoid unauthorized call
     if (!this.handlesTool(parameters.tool)) {
       return { error: `Tool ${parameters.tool} is not handled by this plugin or has been disabled` }
+    }
+
+    const serverUuid = this.getToolServerUuid(parameters.tool)
+    if (serverUuid) {
+      const serverError = mcpStore.getServerError(serverUuid)
+      if (serverError) {
+        const errorStatus = serverError.errorStatus
+        const errorMessage = serverError.errorMessage
+        if (errorStatus === 'auth-error') {
+          return { error: t('plugins.mcp.authError', { tool: parameters.tool }) }
+        } else if (errorStatus === 'connection-error') {
+          return { error: t('plugins.mcp.connectionError', { tool: parameters.tool, error: errorMessage }) }
+        }
+      }
     }
 
     try {
@@ -90,8 +108,29 @@ export default class extends MultiToolPlugin {
     
     } catch (error) {
       console.error(error)
-      return { error: error.message }
+      const errorMessage = error.message || String(error)
+      const isAuthError = this.isAuthError(errorMessage)
+      if (isAuthError) {
+        this.tools = []
+        mcpStore.refreshAll()
+      }
+      return { error: errorMessage }
     }
+  }
+
+  private getToolServerUuid(toolName: string): string | undefined {
+    const llmTool = mcpStore.llmTools.find((t: any) => t.name === toolName)
+    return llmTool?.mcp_server_uuid
+  }
+
+  private isAuthError(errorMessage: string): boolean {
+    const lower = errorMessage.toLowerCase()
+    return lower.includes('unauthorized') ||
+           lower.includes('401') ||
+           lower.includes('token') ||
+           lower.includes('auth') ||
+           lower.includes('expired') ||
+           lower.includes('not found')
   }
 
 }

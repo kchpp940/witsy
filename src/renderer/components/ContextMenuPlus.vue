@@ -46,7 +46,10 @@
                 :data-indeterminate="item.indeterminate"
                 @click.stop="item.onClick && item.onClick()"
               />
-              <span>{{ item.label }}</span>
+              <div class="label-container">
+                <span>{{ item.label }}</span>
+                <span v-if="item.subLabel" class="sub-label">{{ item.subLabel }}</span>
+              </div>
               <ChevronRightIcon v-if="item.submenu" class="chevron-icon" />
             </div>
           </template>
@@ -885,6 +888,25 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:deep(.item .label-container) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex: 1;
+}
+
+:deep(.item .label-container span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:deep(.item .label-container .sub-label) {
+  font-size: 0.7rem;
+  opacity: 0.7;
+  margin-top: 2px;
 }
 
 :deep(.item .icon) {

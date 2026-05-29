@@ -226,7 +226,7 @@ export default class DocumentMonitor implements DocRepoListener {
             // For changed files, update them in the docbase
             if (fs.existsSync(filePath)) {
               console.log(`[docmonitor] Updating file in docbase ${docBase.name}: ${filePath}`)
-
+              
               // Find the specific document source for this file
               let targetDocSource = docSource
               if (docSource.type === 'folder') {
@@ -247,26 +247,21 @@ export default class DocumentMonitor implements DocRepoListener {
             break
 
           case 'unlink': {
-            // For deleted files, first cancel any pending tasks, then remove from docbase
+            // For deleted files, remove them from the docbase
             console.log(`[docmonitor] Removing file from docbase ${docBase.name}: ${filePath}`)
-
-            // Cancel any pending add/update tasks for this file (silent mode - no cancelled event)
-            this.docRepo.cancelTasksForDocument(docBase.uuid, filePath, true)
-
+            
             // Check if this is a root-level document that matches the file path
             if (docSource.type !== 'folder' && docSource.origin === filePath) {
               // The main document was deleted (root-level document)
               console.log(`[docmonitor] Removing root document: ${filePath}`)
               await this.docRepo.removeDocumentSource(docBase.uuid, docSource.uuid)
             }
-
+            
             // Check if this is a child document in a folder
             if (docSource.type === 'folder') {
               // Look for the file in the folder's items
               const docToRemove = docSource.items.find(item => item.origin === filePath)
               if (docToRemove) {
-              // Cancel any pending tasks for this specific document (silent mode - no cancelled event)
-                this.docRepo.cancelTasksForDocument(docBase.uuid, docToRemove.uuid, true)
                 // Remove as child document from folder
                 console.log(`[docmonitor] Removing child document from folder: ${filePath}`)
                 await this.docRepo.removeChildDocumentSource(docBase.uuid, docToRemove.uuid)
@@ -296,10 +291,6 @@ export default class DocumentMonitor implements DocRepoListener {
 
       for (const { docBase, docSource } of affectedDocBases) {
         if (operation === 'unlinkDir') {
-          // Cancel any pending tasks for this directory before deletion (silent mode - no cancelled event)
-          this.docRepo.cancelTasksForDocument(docBase.uuid, dirPath, true)
-          this.docRepo.cancelTasksForDocument(docBase.uuid, docSource.uuid, true)
-
           // Check if this is a root-level folder document that matches or is within the directory path
           if (docSource.type === 'folder') {
             if (docSource.origin === dirPath) {

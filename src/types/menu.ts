@@ -109,6 +109,11 @@ export interface MenuItem {
   disabled?: boolean
 
   /**
+   * Secondary label displayed below the main label
+   */
+  subLabel?: string
+
+  /**
    * Custom data that can be attached to the menu item
    * Useful for passing additional context to click handlers
    */

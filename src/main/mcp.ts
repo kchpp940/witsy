@@ -7,9 +7,9 @@ import { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth'
 import { CompatibilityCallToolResultSchema } from '@modelcontextprotocol/sdk/types'
 import { exec } from 'child_process'
 import { app, App } from 'electron'
-import { PluginParameter, PluginTool } from 'multi-llm-ts'
+import { PluginParameter } from 'multi-llm-ts'
 import { anyDict } from 'types/index'
-import { McpClient, McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from 'types/mcp'
+import { McpClient, McpInstallStatus, McpPluginTool, McpServer, McpServerErrorStatus, McpServerWithTools, McpStatus, McpTool } from 'types/mcp'
 import { loadSettings, saveSettings, settingsFilePath } from './config'
 import { useI18n } from './i18n'
 import McpOAuthManager from './mcp_auth'
@@ -55,6 +55,7 @@ export default class Mcp {
   logs: { [key: string]: string[] }
   oauthManager: McpOAuthManager
   toolsCache: Map<string, ToolsCacheEntry>
+  serverErrors: Map<string, { errorStatus: McpServerErrorStatus; errorMessage: string; timestamp: number }>
 
   constructor(app: App) {
     this.app = app
@@ -64,6 +65,7 @@ export default class Mcp {
     this.logs = {}
     this.oauthManager = new McpOAuthManager(app)
     this.toolsCache = new Map()
+    this.serverErrors = new Map()
   }
 
   private getCachedTools = async (client: McpClient): Promise<McpSdkTools> => {
@@ -109,6 +111,19 @@ export default class Mcp {
     } else {
       this.toolsCache.clear()
     }
+    emitIpcEventToAll('mcp-tool-cache-invalidated', { serverUuid: uuid || null })
+  }
+
+  private setServerError = (serverUuid: string, errorStatus: McpServerErrorStatus, errorMessage: string): void => {
+    this.serverErrors.set(serverUuid, {
+      errorStatus,
+      errorMessage,
+      timestamp: Date.now()
+    })
+  }
+
+  private clearServerError = (serverUuid: string): void => {
+    this.serverErrors.delete(serverUuid)
   }
 
   getStatus = (): McpStatus => {
@@ -154,7 +169,8 @@ export default class Mcp {
 
     return {
       servers: statusServers,
-      logs: this.logs
+      logs: this.logs,
+      serverErrors: Object.fromEntries(this.serverErrors)
     }
   }
 
@@ -504,6 +520,12 @@ export default class Mcp {
       this.monitor?.stop()
       saveSettings(this.app, config)
       this.startConfigMonitor()
+      this.invalidateToolsCache(server.uuid)
+      this.clearServerError(server.uuid)
+      emitIpcEventToAll('mcp-server-status-changed', {
+        serverUuid: server.uuid,
+        status: 'tokens-refreshed'
+      })
     }
 
     // done
@@ -619,6 +641,13 @@ export default class Mcp {
         tools: null,
         timestamp: 0,
       })
+      const errorMsg = `Failed to connect to ${server.url}`
+      this.setServerError(server.uuid, 'connection-error', errorMsg)
+      emitIpcEventToAll('mcp-server-status-changed', {
+        serverUuid: server.uuid,
+        status: 'connection-error',
+        error: errorMsg
+      })
       emitIpcEventToAll('mcp-servers-updated')
       return false
     }
@@ -656,6 +685,14 @@ export default class Mcp {
     this.clients.push({
       client,
       server,
+      tools: finalToolNames
+    })
+
+    this.clearServerError(server.uuid)
+
+    emitIpcEventToAll('mcp-server-status-changed', {
+      serverUuid: server.uuid,
+      status: 'connected',
       tools: finalToolNames
     })
 
@@ -794,7 +831,20 @@ export default class Mcp {
       transport.onerror = (e) => {
         if (!seenErrors.has(e.message)) {
           seenErrors.add(e.message)
-          this.logs[server.uuid].push(this.translateError(e.message))
+          const translatedError = this.translateError(e.message)
+          this.logs[server.uuid].push(translatedError)
+          const isAuthError = this.isAuthError(e.message)
+          if (isAuthError) {
+            this.invalidateToolsCache(server.uuid)
+            this.setServerError(server.uuid, 'auth-error', translatedError)
+            emitIpcEventToAll('mcp-server-status-changed', {
+              serverUuid: server.uuid,
+              status: 'auth-error',
+              error: translatedError
+            })
+          } else {
+            this.setServerError(server.uuid, 'connection-error', translatedError)
+          }
         }
       }
       // transport.onmessage = (message: any) => {
@@ -810,7 +860,20 @@ export default class Mcp {
       client.onerror = (e) => {
         if (!seenErrors.has(e.message)) {
           seenErrors.add(e.message)
-          this.logs[server.uuid].push(this.translateError(e.message))
+          const translatedError = this.translateError(e.message)
+          this.logs[server.uuid].push(translatedError)
+          const isAuthError = this.isAuthError(e.message)
+          if (isAuthError) {
+            this.invalidateToolsCache(server.uuid)
+            this.setServerError(server.uuid, 'auth-error', translatedError)
+            emitIpcEventToAll('mcp-server-status-changed', {
+              serverUuid: server.uuid,
+              status: 'auth-error',
+              error: translatedError
+            })
+          } else {
+            this.setServerError(server.uuid, 'connection-error', translatedError)
+          }
         }
       }
 
@@ -890,7 +953,20 @@ export default class Mcp {
       transport.onerror = (e) => {
         if (!seenErrors.has(e.message)) {
           seenErrors.add(e.message)
-          this.logs[server.uuid].push(this.translateError(e.message))
+          const translatedError = this.translateError(e.message)
+          this.logs[server.uuid].push(translatedError)
+          const isAuthError = this.isAuthError(e.message)
+          if (isAuthError) {
+            this.invalidateToolsCache(server.uuid)
+            this.setServerError(server.uuid, 'auth-error', translatedError)
+            emitIpcEventToAll('mcp-server-status-changed', {
+              serverUuid: server.uuid,
+              status: 'auth-error',
+              error: translatedError
+            })
+          } else {
+            this.setServerError(server.uuid, 'connection-error', translatedError)
+          }
         }
       }
       // transport.onmessage = (message: any) => {
@@ -906,7 +982,20 @@ export default class Mcp {
       client.onerror = (e) => {
         if (!seenErrors.has(e.message)) {
           seenErrors.add(e.message)
-          this.logs[server.uuid].push(this.translateError(e.message))
+          const translatedError = this.translateError(e.message)
+          this.logs[server.uuid].push(translatedError)
+          const isAuthError = this.isAuthError(e.message)
+          if (isAuthError) {
+            this.invalidateToolsCache(server.uuid)
+            this.setServerError(server.uuid, 'auth-error', translatedError)
+            emitIpcEventToAll('mcp-server-status-changed', {
+              serverUuid: server.uuid,
+              status: 'auth-error',
+              error: translatedError
+            })
+          } else {
+            this.setServerError(server.uuid, 'connection-error', translatedError)
+          }
         }
       }
 
@@ -933,8 +1022,17 @@ export default class Mcp {
   }  
   
   private disconnect = (client: McpClient): void => {
+    const serverUuid = client.server.uuid
     client.client.close()
     this.clients = this.clients.filter(c => c !== client)
+    this.invalidateToolsCache(serverUuid)
+    const errorMsg = `Disconnected from server`
+    this.setServerError(serverUuid, 'connection-error', errorMsg)
+    emitIpcEventToAll('mcp-server-status-changed', {
+      serverUuid,
+      status: 'disconnected',
+      error: errorMsg
+    })
   }
 
   getServerTools = async (uuid: string): Promise<McpTool[]> => {
@@ -952,8 +1050,8 @@ export default class Mcp {
 
   }
 
-  getLlmTools = async (): Promise<PluginTool[]> => {
-    const allTools: PluginTool[] = []
+  getLlmTools = async (): Promise<McpPluginTool[]> => {
+    const allTools: McpPluginTool[] = []
     for (const client of this.clients) {
       try {
         const tools = await this.getCachedTools(client)
@@ -982,19 +1080,59 @@ export default class Mcp {
 
     const client = this.clients.find(client => client.tools.includes(name))
     if (!client) {
-      throw new Error(`Tool ${name} not found`)
+      const error = new Error(`Tool ${name} not found`)
+      emitIpcEventToAll('mcp-tool-call-failed', {
+        toolName: name,
+        serverUuid: null,
+        error: error.message
+      })
+      throw error
     }
 
-    // resolve mapped name back to original for the MCP call
+    const serverUuid = client.server.uuid
     const tool = this.originalToolName(name)
     console.log(`[mcp] Calling MCP tool`, tool, args)
 
-    const timeout = client.server.timeout ? client.server.timeout * 1000 : undefined
-    return await client.client.callTool({
-      name: tool,
-      arguments: args
-    }, CompatibilityCallToolResultSchema, { signal: abortSignal, ...(timeout ? { timeout } : {}) })
+    try {
+      const timeout = client.server.timeout ? client.server.timeout * 1000 : undefined
+      return await client.client.callTool({
+        name: tool,
+        arguments: args
+      }, CompatibilityCallToolResultSchema, { signal: abortSignal, ...(timeout ? { timeout } : {}) })
+    } catch (error) {
+      const errorMessage = error.message || String(error)
+      console.error(`[mcp] Tool call failed for ${name}:`, errorMessage)
+      const isAuthError = this.isAuthError(errorMessage)
+      if (isAuthError) {
+        this.invalidateToolsCache(serverUuid)
+        this.setServerError(serverUuid, 'auth-error', errorMessage)
+        emitIpcEventToAll('mcp-server-status-changed', {
+          serverUuid,
+          status: 'auth-error',
+          error: errorMessage
+        })
+      } else {
+        this.setServerError(serverUuid, 'connection-error', errorMessage)
+      }
+      emitIpcEventToAll('mcp-tool-call-failed', {
+        toolName: name,
+        serverUuid,
+        error: errorMessage,
+        isAuthError
+      })
+      throw error
+    }
 
+  }
+
+  private isAuthError(errorMessage: string): boolean {
+    const lower = errorMessage.toLowerCase()
+    return lower.includes('unauthorized') ||
+           lower.includes('401') ||
+           lower.includes('token') ||
+           lower.includes('auth') ||
+           lower.includes('invalid') ||
+           lower.includes('expired')
   }
 
   public originalToolName = (name: string): string => {
@@ -1167,7 +1305,7 @@ export default class Mcp {
     return parameters
   }
 
-  protected mcpToPluginTool = (server: McpServer, tool: McpSdkTool): PluginTool => {
+  protected mcpToPluginTool = (server: McpServer, tool: McpSdkTool): McpPluginTool => {
     const required = tool.inputSchema?.required ?? []
     const parameters = tool.inputSchema?.properties
       ? this.mcpSchemaToParameters(tool.inputSchema.properties as Record<string, any>, required as string[])
@@ -1176,7 +1314,8 @@ export default class Mcp {
       name: this.getMappedToolName(server, tool.name),
       description: tool.description ? tool.description : tool.name,
       parameters,
-    }
+      mcp_server_uuid: server.uuid,
+    } as McpPluginTool
   }
 
   // OAuth delegation methods

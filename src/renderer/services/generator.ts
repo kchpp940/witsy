@@ -7,6 +7,8 @@ import { DocRepoQueryResponseItem } from 'types/rag'
 import { i18nInstructions, t } from './i18n'
 import LlmUtils from './llm_utils'
 import LlmFactory from './llms/llm'
+import { toolCallTracker } from './tool_call_tracker'
+import { mcpStore } from './mcp_store'
 
 export type GenerationEvent = 'before_generation' | 'plugins_disabled' | 'before_title' | 'generation_done'
 
@@ -171,6 +173,7 @@ export default class Generator {
               done: true
             }
             response.addToolCall(chunk)
+            this.updateToolCallTracker(response, chunk)
             llmCallback?.call(null, chunk)
           }
         } catch (error) {
@@ -203,13 +206,14 @@ export default class Generator {
         try {
           for await (const msg of stream) {
             // Engine will stop if signal aborted
-            if (msg.type === 'usage') {
-              response.usage = msg.usage
-              llmCallback?.call(null, msg)
-            } else if (msg.type === 'tool') {
-              response.addToolCall(msg, opts.noToolsInContent ? false : true)
-              llmCallback?.call(null, msg)
-            } else if (msg.type === 'content') {
+        if (msg.type === 'usage') {
+          response.usage = msg.usage
+          llmCallback?.call(null, msg)
+        } else if (msg.type === 'tool') {
+          response.addToolCall(msg, opts.noToolsInContent ? false : true)
+          this.updateToolCallTracker(response, msg)
+          llmCallback?.call(null, msg)
+        } else if (msg.type === 'content') {
               if (msg && sources && sources.length > 0) {
                 msg.done = false
               }
@@ -400,6 +404,24 @@ export default class Generator {
     } else {
       llmCallback?.call(null, { type: 'content', text: null, done: true })
       return 'stopped'
+    }
+  }
+
+  private updateToolCallTracker(response: Message, toolCall: LlmChunkTool): void {
+    const toolName = toolCall.name
+
+    if (toolCall.state === 'running') {
+      const toolCallId = toolCall.id
+      const tool = mcpStore.llmTools.find((t: any) => t.name === toolName)
+      const serverUuid = tool?.mcp_server_uuid
+      toolCallTracker.addRunningToolCall(toolName, {
+        messageId: response.uuid,
+        toolCallId,
+        message: response,
+        serverUuid
+      })
+    } else if (toolCall.state === 'completed' || toolCall.state === 'canceled') {
+      toolCallTracker.removeRunningToolCall(toolName)
     }
   }
 

@@ -2126,12 +2126,19 @@
     "tooltips": {
       "deleteServer": "Delete server",
       "editServer": "Edit server",
+      "reauthorize": "Re-authenticate server",
       "restartServer": "Restart server",
       "startServer": "Start server",
       "stopServer": "Pause server",
       "testTools": "Test tools",
       "viewLogs": "View server logs",
       "viewTools": "View available tools"
+    },
+    "reauthorize": {
+      "title": "Authentication Required",
+      "description": "This server's access token has expired. Would you like to restart the server to re-authenticate?",
+      "descriptionWithError": "This server's access token has expired: {error}. Would you like to restart the server to re-authenticate?",
+      "confirm": "Re-authenticate"
     },
     "variableEditor": {
       "title": "MCP Environment Variable"
@@ -2471,6 +2478,8 @@
     "mcp": {
       "completed": "MCP command \"{tool}\" executed successfully",
       "error": "Error while executing MCP command \"{tool}\"",
+      "authError": "Authorization error for \"{tool}\". Please re-authenticate the MCP server.",
+      "connectionError": "Connection error for \"{tool}\": {error}. Please check the server status.",
       "running": "Executing MCP command \"{tool}\"…",
       "starting": "Initializing MCP command \"{tool}\"…"
     },

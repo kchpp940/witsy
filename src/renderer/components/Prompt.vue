@@ -209,6 +209,7 @@ import useTipsManager from '@renderer/utils/tips_manager'
 import * as ts from '@renderer/utils/tool_selection'
 import { categoryI18n, commandI18n, expertI18n, getLlmLocale, i18nInstructions, setLlmLocale, t } from '@services/i18n'
 import LlmFactory, { favoriteMockEngine, ILlmManager } from '@services/llms/llm'
+import { mcpStore } from '@services/mcp_store'
 import { store } from '@services/store'
 import { ArrowUpIcon, BoxIcon, BrainIcon, ChevronDownIcon, CommandIcon, FeatherIcon, FolderIcon, HeartMinusIcon, HeartPlusIcon, LightbulbIcon, MicIcon, PlusIcon, TelescopeIcon, XIcon, ZapIcon } from 'lucide-vue-next'
 import { extensionToMimeType, mimeTypeToExtension } from 'multi-llm-ts'
@@ -486,6 +487,16 @@ onMounted(() => {
     docrepos.value = matchDocRepos(props.chat?.docrepos)
     instructions.value = matchInstructions(props.chat?.instructions)
   }, { immediate: true })
+
+  // cleanup disabled MCP tools from selection when mcpStore changes
+  watch(() => mcpStore.version, () => {
+    if (!props.chat) return
+    const cleaned = mcpStore.cleanupToolSelection(props.chat.tools)
+    if (cleaned !== props.chat.tools) {
+      props.chat.tools = cleaned
+      emit('tools-updated', cleaned)
+    }
+  })
 
 })
 

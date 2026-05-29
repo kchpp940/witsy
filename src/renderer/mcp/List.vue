@@ -42,7 +42,12 @@
 
             <!-- Server Content -->
             <div class="server-content clickable" @click="showServerInfo(server)">
-              <div class="server-name">{{ getDescription(server) }}</div>
+              <div class="server-name">
+                {{ getDescription(server) }}
+                <span v-if="getServerErrorStatus(server)" class="server-error-msg">
+                  {{ getServerErrorMessage(server) }}
+                </span>
+              </div>
               <div class="server-tools">{{ getToolsCount(server) }}</div>
             </div>
 
@@ -53,11 +58,22 @@
                 'success': getStatusText(server) === 'Running',
                 'info': getStatusText(server) === 'Disabled',
                 'warning': getStatusText(server) === 'Starting',
-                'error': getStatusText(server) === 'Failed'
+                'error': getStatusText(server) === 'Failed' || getStatusText(server) === 'Auth Error' || getStatusText(server) === 'Connection Error'
               }"
             >
               {{ getStatusText(server) }}
             </div>
+
+            <!-- Re-authorize button for auth errors -->
+            <ButtonIcon
+              v-if="getServerErrorStatus(server) === 'auth-error'"
+              name="auth"
+              class="auth-error"
+              v-tooltip="{ text: t('mcp.tooltips.reauthorize'), position: 'top-left' }"
+              @click.stop="onReauthorize(server)"
+            >
+              <KeyRoundIcon />
+            </ButtonIcon>
 
             <!-- Server Actions -->
             <div class="server-actions">
@@ -151,7 +167,7 @@
 
 <script setup lang="ts">
 
-import { BracesIcon, CloudUploadIcon, LinkIcon, PauseIcon, PlayIcon, PowerIcon, RefreshCwIcon, SearchIcon } from 'lucide-vue-next'
+import { BracesIcon, CloudUploadIcon, KeyRoundIcon, LinkIcon, PauseIcon, PlayIcon, PowerIcon, RefreshCwIcon, SearchIcon } from 'lucide-vue-next'
 import Swal from 'sweetalert2/dist/sweetalert2.js'
 import { computed, nextTick, PropType, ref } from 'vue'
 import McpIcon from '@assets/mcp.svg?component'
@@ -162,9 +178,10 @@ import McpToolTester from '@components/McpToolTester.vue'
 import Spinner from '@components/Spinner.vue'
 import Dialog from '@renderer/utils/dialog'
 import { t } from '@services/i18n'
+import { mcpStore } from '@services/mcp_store'
 import { store } from '@services/store'
 import { ToolSelection } from 'types/llm'
-import { McpServer, McpServerStatus, McpStatus, McpTool } from 'types/mcp'
+import { McpServer, McpServerErrorStatus, McpServerStatus, McpStatus, McpTool } from 'types/mcp'
 import Empty from './Empty.vue'
 
 const props = defineProps({
@@ -290,6 +307,10 @@ const isRunning = (server: McpServer) => {
 const getStatusText = (server: McpServer) => {
   if (server.state == 'disabled') return 'Disabled'
 
+  const errorStatus = getServerErrorStatus(server)
+  if (errorStatus === 'auth-error') return 'Auth Error'
+  if (errorStatus === 'connection-error') return 'Connection Error'
+
   // Get server from status to check tools field
   const statusServer = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
   if (statusServer) {
@@ -300,6 +321,35 @@ const getStatusText = (server: McpServer) => {
 
   // Fallback for servers not in status yet
   return 'Starting'
+}
+
+const getServerErrorStatus = (server: McpServer): McpServerErrorStatus | undefined => {
+  return mcpStore.status?.serverErrors?.[server.uuid]?.errorStatus
+}
+
+const getServerErrorMessage = (server: McpServer): string | undefined => {
+  return mcpStore.status?.serverErrors?.[server.uuid]?.errorMessage
+}
+
+const isServerToolDisabled = (server: McpServer): boolean => {
+  const errorStatus = getServerErrorStatus(server)
+  return errorStatus === 'auth-error' || errorStatus === 'connection-error'
+}
+
+const onReauthorize = async (server: McpServer) => {
+  const message = getServerErrorMessage(server)
+  const result = await Dialog.show({
+    title: t('mcp.reauthorize.title'),
+    text: message
+      ? t('mcp.reauthorize.descriptionWithError', { error: message })
+      : t('mcp.reauthorize.description'),
+    confirmButtonText: t('mcp.reauthorize.confirm'),
+    cancelButtonText: t('common.cancel'),
+    showCancelButton: true,
+  })
+  if (result.isConfirmed) {
+    emit('restart-server', server)
+  }
 }
 
 const hasLogs = (server: McpServer) => {
@@ -585,6 +635,13 @@ const validateServerJson = (json: string) => {
     color: var(--text-color);
     margin-bottom: 0.2rem;
   }
+
+  .server-error-msg {
+    font-size: 0.75rem;
+    color: var(--color-error);
+    margin-left: 0.5rem;
+    font-weight: 400;
+  }
   
   .server-tools {
     font-size: 0.85rem;
@@ -605,6 +662,16 @@ const validateServerJson = (json: string) => {
   .server-actions .disabled {
     opacity: 0.4;
     pointer-events: none;
+  }
+
+  .auth-error {
+    color: var(--color-error);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
   }
 }
 

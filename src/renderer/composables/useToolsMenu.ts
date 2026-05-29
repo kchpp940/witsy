@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { t } from '@services/i18n'
 import { enabledPlugins } from '@services/plugins/plugins'
 import { store } from '@services/store'
+import { mcpStore } from '@services/mcp_store'
 import * as ts from '@renderer/utils/tool_selection'
 
 export interface UseToolsMenuOptions {
@@ -16,20 +17,22 @@ export interface UseToolsMenuOptions {
 export function useToolsMenu(options: UseToolsMenuOptions) {
   const { toolSelection, contextMenuRef, emit } = options
 
-  // Reactive data
   const allPluginsTools = ref<ToolSelection>([])
-  const mcpServersWithTools = ref<McpServerWithTools[]>([])
   const pluginsStatusComputed = ref<ts.ToolStatus>('all')
   const enabledPluginsList = ref<string[]>([])
 
   onMounted(async () => {
     allPluginsTools.value = await ts.allPluginsTools()
-    mcpServersWithTools.value = await window.api.mcp.getAllServersWithTools()
+    await mcpStore.refreshServersWithTools()
     enabledPluginsList.value = await enabledPlugins(store.config)
 
     watch(() => toolSelection.value, async () => {
       pluginsStatusComputed.value = await ts.pluginsStatus(toolSelection.value)
     }, { deep: true, immediate: true })
+
+    watch(() => mcpStore.version, async () => {
+      await mcpStore.refreshServersWithTools()
+    })
   })
 
   // Status helpers
@@ -38,15 +41,35 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
   }
 
   const serverToolsStatus = (server: McpServerWithTools): ts.ToolStatus => {
-    return ts.serverToolsStatus(mcpServersWithTools.value, toolSelection.value, server)
+    return ts.serverToolsStatus(mcpStore.serversWithTools, toolSelection.value, server)
   }
 
   const serverToolStatus = (server: McpServerWithTools, tool: McpTool): ts.ToolStatus => {
-    return ts.serverToolStatus(mcpServersWithTools.value, toolSelection.value, server, tool)
+    return ts.serverToolStatus(mcpStore.serversWithTools, toolSelection.value, server, tool)
   }
 
   const getServerDisplayName = (server: McpServer): string => {
     return server.label || server.command || server.url || 'Unknown Server'
+  }
+
+  const getServerErrorStatus = (serverUuid: string) => {
+    return mcpStore.getServerError(serverUuid)
+  }
+
+  const isServerDisabled = (serverUuid: string): boolean => {
+    const error = getServerErrorStatus(serverUuid)
+    return error?.errorStatus === 'auth-error' || error?.errorStatus === 'connection-error'
+  }
+
+  const getServerDisabledTag = (serverUuid: string): string => {
+    const error = getServerErrorStatus(serverUuid)
+    if (error?.errorStatus === 'auth-error') return 'Auth Error'
+    if (error?.errorStatus === 'connection-error') return 'Disconnected'
+    return ''
+  }
+
+  const getServerDisabledReason = (serverUuid: string): string => {
+    return getServerErrorStatus(serverUuid)?.errorMessage || ''
   }
 
   // Event handlers
@@ -134,39 +157,50 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
     })
 
     // MCP server tools submenus
-    mcpServersWithTools.value.forEach(serverWithTools => {
+    mcpStore.serversWithTools.forEach(serverWithTools => {
       if (serverWithTools.tools.length === 0) return
+
+      const serverDisabled = isServerDisabled(serverWithTools.uuid)
+      const serverDisabledTag = serverDisabled ? getServerDisabledTag(serverWithTools.uuid) : ''
+      const serverDisabledReason = serverDisabled ? getServerDisabledReason(serverWithTools.uuid) : ''
 
       const serverToolsSubmenu: MenuItem[] = serverWithTools.tools.map(tool => ({
         id: tool.function,
         label: tool.name,
+        subLabel: serverDisabled ? serverDisabledReason : undefined,
         type: 'checkbox' as const,
-        checked: serverToolStatus(serverWithTools, tool) === 'all',
+        checked: serverDisabled ? false : (serverToolStatus(serverWithTools, tool) === 'all'),
+        disabled: serverDisabled,
         onClick: () => handleServerToolClick(serverWithTools, tool),
+        cssClass: serverDisabled ? 'danger' : undefined,
       }))
 
       items.push({
         id: `server-${serverWithTools.uuid}`,
         label: getServerDisplayName(serverWithTools),
+        subLabel: serverDisabled ? `${serverDisabledTag}: ${serverDisabledReason}` : undefined,
         type: 'checkbox',
-        checked: serverToolsStatus(serverWithTools) === 'all',
-        indeterminate: serverToolsStatus(serverWithTools) === 'some',
+        checked: serverDisabled ? false : (serverToolsStatus(serverWithTools) === 'all'),
+        indeterminate: serverDisabled ? false : (serverToolsStatus(serverWithTools) === 'some'),
+        disabled: serverDisabled,
         submenu: serverToolsSubmenu,
         showFilter: true,
         footer: [
           {
             id: `server-${serverWithTools.uuid}-select-all`,
             label: t('common.selectAll'),
+            disabled: serverDisabled,
             onClick: () => handleSelectAllServerTools(serverWithTools),
           },
           {
             id: `server-${serverWithTools.uuid}-unselect-all`,
             label: t('common.unselectAll'),
+            disabled: serverDisabled,
             onClick: () => handleUnselectAllServerTools(serverWithTools),
           },
         ],
         onClick: () => handleServerToolsClick(serverWithTools),
-        cssClass: 'server-group',
+        cssClass: serverDisabled ? 'server-group danger' : 'server-group',
       })
     })
 
@@ -188,23 +222,18 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
   ])
 
   return {
-    // Menu structure
     menuItems,
     footerItems,
     showFilter: true,
 
-    // Data
     allPluginsTools,
-    mcpServersWithTools,
     pluginsStatusComputed,
 
-    // Status helpers
     pluginStatus,
     serverToolsStatus,
     serverToolStatus,
     getServerDisplayName,
 
-    // Event handlers
     handleSelectAllTools,
     handleUnselectAllTools,
     handleSelectAllPlugins,

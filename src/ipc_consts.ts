@@ -361,13 +361,15 @@ export type IpcSignal =
   | 'docrepo-add-document-error'  // Document add failed
   | 'docrepo-del-document-done'   // Document deleted
   | 'docrepo-del-document-error'  // Document delete failed
-  | 'docrepo-task-cancelled'      // Task cancelled by user
   // Workspaces & agents
   | 'workspaces-updated'          // Workspaces list changed
   | 'agents-updated'              // Agents list changed
   | 'agent-run-update'            // Agent run status update
   // MCP
   | 'mcp-servers-updated'         // MCP servers list changed
+  | 'mcp-server-status-changed'   // Single MCP server status changed (connected/disconnected/error)
+  | 'mcp-tool-cache-invalidated'  // MCP tool cache was invalidated for a server
+  | 'mcp-tool-call-failed'        // MCP tool call failed with an error
   // Ollama
   | 'ollama-download-progress'    // Ollama model download progress
   | 'ollama-download-complete'    // Ollama model download complete
