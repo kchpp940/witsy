@@ -5,7 +5,6 @@ import Chat from '@models/chat'
 import Message from '@models/message'
 import { LlmEngine } from 'multi-llm-ts'
 import { CodeExecutionMode, Configuration } from 'types/config'
-import { ContextSnapshot } from 'types/context_panel'
 import { Skill } from 'types/skills'
 import { markRaw } from 'vue'
 import { DeepResearch } from './deepresearch'
@@ -16,7 +15,7 @@ import Generator, { GenerationCallback, GenerationOpts, GenerationResult, LlmChu
 import { fullExpertI18n, getLlmLocale, setLlmLocale } from './i18n'
 import LlmUtils from './llm_utils'
 import LlmFactory, { ILlmManager } from './llms/llm'
-import { availablePlugins, pluginTools } from './plugins/plugins'
+import { availablePlugins } from './plugins/plugins'
 
 export interface AssistantCompletionOpts extends GenerationOpts {
   engine?: string
@@ -26,7 +25,6 @@ export interface AssistantCompletionOpts extends GenerationOpts {
   instructions?: string|null
   attachments?: Attachment[]
   noMarkdown?: boolean
-  contextSnapshot?: ContextSnapshot
 }
 
 export default class {
@@ -196,11 +194,6 @@ export default class {
     // callback
     generationCallback?.('before_generation')
 
-    // build context snapshot and attach to messages
-    const contextSnapshot = opts.contextSnapshot || await this.buildContextSnapshot(opts)
-    userMessage.contextSnapshot = contextSnapshot
-    assistantMessage.contextSnapshot = contextSnapshot
-
     // make sure llm has latest tools
     if (opts?.keepLlm !== true) {
       if (!this.llmManager.isComputerUseModel(opts.engine, opts.model)) {
@@ -295,129 +288,6 @@ export default class {
     // now attach
     this.chat.lastMessage().attach(file)
 
-  }
-
-  private async buildContextSnapshot(opts: AssistantCompletionOpts): Promise<ContextSnapshot> {
-    const modelInfo = this.llmManager.getChatModel(opts.engine, opts.model)
-    
-    const toolList: ContextSnapshot['tools']['toolList'] = []
-    const chatTools = this.chat.tools
-    
-    for (const pluginName in availablePlugins) {
-      if (pluginName === 'mcp') continue
-      try {
-        const tools = await pluginTools(this.config, pluginName)
-        for (const toolId of tools) {
-          const isEnabled = chatTools === null || chatTools === undefined
-            ? true
-            : Array.isArray(chatTools) && chatTools.includes(toolId)
-          if (isEnabled) {
-            const parts = toolId.split('_')
-            const name = parts.length > 1 ? parts.slice(1).join('_') : toolId
-            toolList.push({
-              id: toolId,
-              name: name,
-              type: 'plugin',
-              disabled: false,
-            })
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    
-    const mcpServers = await window.api.mcp.getAllServersWithTools()
-    for (const server of mcpServers) {
-      if (server.state !== 'enabled') continue
-      const serverName = server.label || server.registryId || 'MCP Server'
-      for (const tool of server.tools) {
-        const toolId = tool.function
-        const isEnabled = chatTools === null || chatTools === undefined
-          ? true
-          : Array.isArray(chatTools) && chatTools.includes(toolId)
-        if (isEnabled) {
-          toolList.push({
-            id: toolId,
-            name: `${serverName}: ${tool.name || tool.function}`,
-            type: 'mcp',
-            disabled: false,
-          })
-        }
-      }
-    }
-    
-    const docrepoIds = this.chat.docrepos || []
-    const docrepos: ContextSnapshot['docrepos'] = []
-    if (docrepoIds.length > 0) {
-      try {
-        const allRepos = window.api.docrepo.list(this.workspaceId)
-        for (const id of docrepoIds) {
-          const repo = allRepos.find((r: any) => r.uuid === id)
-          if (repo) {
-            docrepos.push({ id: repo.uuid, name: repo.name, disabled: false })
-          } else {
-            docrepos.push({ id, name: id, disabled: false })
-          }
-        }
-      } catch {
-        for (const id of docrepoIds) {
-          docrepos.push({ id, name: id, disabled: false })
-        }
-      }
-    }
-    
-    let instructions: ContextSnapshot['instructions'] = undefined
-    if (this.chat.instructions) {
-      instructions = {
-        id: 'custom',
-        label: 'Custom Instructions',
-        disabled: false,
-      }
-    }
-
-    const agentSnapshot: ContextSnapshot['agent'] = undefined
-    const workspaceId = this.config.workspaceId
-    let workspaceSnapshot: ContextSnapshot['workspace'] = undefined
-    if (workspaceId) {
-      try {
-        const workspaces = window.api.workspace.list()
-        const ws = workspaces.find((w: any) => w.uuid === workspaceId)
-        if (ws) {
-          workspaceSnapshot = { id: ws.uuid, name: ws.name, disabled: false }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    
-    const snapshot: ContextSnapshot = {
-      model: {
-        engine: opts.engine,
-        model: opts.model,
-        modelName: modelInfo?.name || opts.model,
-        disabled: false,
-      },
-      tools: {
-        selection: this.chat.tools,
-        toolList
-      },
-      docrepos,
-      agent: agentSnapshot,
-      instructions,
-      workspace: workspaceSnapshot,
-      disabledItems: {
-        model: false,
-        tools: [],
-        docrepos: [],
-        instructions: false,
-        agent: false,
-        workspace: false,
-      },
-      timestamp: Date.now()
-    }
-    
-    return snapshot
   }
 
   private async getTitle(): Promise<string> {

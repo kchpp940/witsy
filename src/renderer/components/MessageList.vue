@@ -2,7 +2,7 @@
   <div class="messages-list" :style="fontStyle">
     <div class="messages" :class="[ chatTheme, 'size' + store.config.appearance.chat.fontSize ]" ref="divScroller" @scroll="onScroll">
       <div v-for="message in chat?.messages" :key="message.uuid">
-        <MessageItem v-if="message.role != 'system'" :chat="chat" :message="message" class="message" @media-loaded="onMediaLoaded" @view-snapshot="$emit('view-snapshot', $event)" ref="items" />
+        <MessageItem v-if="message.role != 'system'" :chat="chat" :message="message" class="message" @media-loaded="onMediaLoaded" ref="items" />
       </div>
     </div>
     <div v-if="overflown" class="overflow" @click="scrollDown">
@@ -62,8 +62,6 @@ const props = defineProps({
     required: true,
   }
 })
-
-defineEmits(['media-loaded', 'view-snapshot'])
 
 onMounted(() => {
   onIpcEvent('read-aloud-selection', onReadAloudSelection)

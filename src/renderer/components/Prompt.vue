@@ -74,16 +74,6 @@
         />
       </ButtonIcon>
       
-      <ButtonIcon
-        class="context-panel-trigger"
-        @click="onToggleContextPanel"
-        v-if="conversationContext"
-        v-tooltip="{ text: t('contextPanel.toggleTooltip'), position: 'top' }"
-      >
-        <LayersIcon class="icon" />
-        <span class="context-badge" v-if="conversationContext.activeContextCount.value > 0">{{ conversationContext.activeContextCount.value }}</span>
-      </ButtonIcon>
-
       <div class="model-menu-button" :id="`model-menu-button-${uniqueId}`" @click="onModelMenu">
         <BoxIcon />
         <div class="model-name">{{ modelName }}</div>
@@ -210,7 +200,6 @@ import Waveform from '@components/Waveform.vue'
 import useEventBus from '@composables/event_bus'
 import useEventListener from '@composables/event_listener'
 import useIpcListener from '@composables/ipc_listener'
-import { type UseConversationContextReturn } from '@composables/useConversationContext'
 import Attachment from '@models/attachment'
 import Chat from '@models/chat'
 import Message from '@models/message'
@@ -221,13 +210,13 @@ import * as ts from '@renderer/utils/tool_selection'
 import { categoryI18n, commandI18n, expertI18n, getLlmLocale, i18nInstructions, setLlmLocale, t } from '@services/i18n'
 import LlmFactory, { favoriteMockEngine, ILlmManager } from '@services/llms/llm'
 import { store } from '@services/store'
-import { ArrowUpIcon, BoxIcon, BrainIcon, ChevronDownIcon, CommandIcon, FeatherIcon, FolderIcon, HeartMinusIcon, HeartPlusIcon, LayersIcon, LightbulbIcon, MicIcon, PlusIcon, TelescopeIcon, XIcon, ZapIcon } from 'lucide-vue-next'
+import { ArrowUpIcon, BoxIcon, BrainIcon, ChevronDownIcon, CommandIcon, FeatherIcon, FolderIcon, HeartMinusIcon, HeartPlusIcon, LightbulbIcon, MicIcon, PlusIcon, TelescopeIcon, XIcon, ZapIcon } from 'lucide-vue-next'
 import { extensionToMimeType, mimeTypeToExtension } from 'multi-llm-ts'
 import { Command, CustomInstruction, Expert, MessageExecutionMode } from 'types/index'
 import { McpServerWithTools, McpTool } from 'types/mcp'
 import { DocumentBase } from 'types/rag'
 import { Skill } from 'types/skills'
-import { computed, inject, nextTick, onMounted, PropType, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, PropType, ref, watch } from 'vue'
 import useAudioRecorder from '../audio/audio_recorder'
 import useTranscriber from '../audio/transcriber'
 import { isSTTReady, StreamingChunk } from '../voice/stt'
@@ -260,8 +249,6 @@ export type HistoryProvider = (event: KeyboardEvent) => string[]
 const { emitBusEvent } = useEventBus()
 const { onDomEvent, offDomEvent } = useEventListener()
 const { onIpcEvent } = useIpcListener()
-
-const conversationContext = inject<UseConversationContextReturn>('conversation-context', undefined)
 
 const props = defineProps({
   chat: {
@@ -1121,10 +1108,6 @@ const onNoEngineAvailable = async () => {
   }
 }
 
-const onToggleContextPanel = () => {
-  conversationContext?.togglePanel()
-}
-
 const removeDocRepo = (uuid: string) => {
   setDocRepos(docrepos.value.filter(id => id !== uuid))
 }
@@ -1700,32 +1683,6 @@ defineExpose({
       left: -4px;
       .icon {
         transform: scale(1.2);
-      }
-    }
-
-    .context-panel-trigger {
-      position: relative;
-
-      .icon {
-        color: var(--prompt-icon-color);
-      }
-
-      .context-badge {
-        position: absolute;
-        top: -2px;
-        right: -2px;
-        background-color: var(--highlight-color);
-        color: var(--color-surface);
-        font-size: 10px;
-        font-weight: 600;
-        min-width: 14px;
-        height: 14px;
-        border-radius: 7px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0 4px;
-        line-height: 1;
       }
     }
 

@@ -18,10 +18,34 @@
             <div class="subtext" v-else>{{ filesize(doc.fileSize) }}</div>
           </div>
           <div class="actions">
-            <div class="tag info" v-if="processingItems.includes(doc.uuid)">
-              {{ t('docRepo.status.wip') }}
-            </div>
-            <div class="tag success" v-else>{{ t('docRepo.status.done') }}</div>
+            <template v-if="processingItems.includes(doc.uuid)">
+              <div class="tag info">
+                {{ t('docRepo.status.wip') }}
+              </div>
+            </template>
+            <template v-else>
+              <div 
+                class="tag batch-status" 
+                :class="`batch-${getBatchStatus(doc)}`"
+                v-if="getBatchForDoc(doc)"
+                v-tooltip="{ text: t('docRepo.batch.tooltip.viewDetails'), position: 'left' }"
+                @click.stop="onViewBatchDetails(doc)"
+              >
+                <component :is="getBatchStatusIcon(doc)" class="batch-icon" />
+                <span class="batch-status-text">
+                  <template v-if="getBatchStatus(doc) === 'indexing' && getBatchFile(doc)?.indexedChunks !== undefined">
+                    {{ getBatchStatusText(doc) }} ({{ getBatchFile(doc).indexedChunks }}/{{ getBatchFile(doc).chunkCount }})
+                  </template>
+                  <template v-else-if="getBatchStatus(doc) === 'done'">
+                    {{ getBatchStatusText(doc) }} ({{ getBatchFile(doc).chunkCount }} {{ t('docRepo.batch.chunks') }})
+                  </template>
+                  <template v-else>
+                    {{ getBatchStatusText(doc) }}
+                  </template>
+                </span>
+              </div>
+              <div class="tag success" v-else>{{ t('docRepo.status.done') }}</div>
+            </template>
             <SearchIcon
               :style="{ visibility: doc.type === 'folder' ? 'visible' : 'hidden' }"
               class="icon view-contents"
@@ -55,22 +79,49 @@
       <button name="addDocs" class="secondary" @click="onAddFiles"><FilePlusIcon /> {{ t('docRepo.view.tooltips.addFile') }}</button>
       <button name="addFolder" class="secondary" @click="onAddFolder"><FolderPlusIcon /> {{ t('docRepo.view.tooltips.addFolder') }}</button>
     </div>
-    <Folder ref="folderRef" :folder="selectedFolder" @close="selectedFolder = null" />
+    <Folder ref="folderRef" :folder="selectedFolder" :base-id="selectedRepo.uuid" @close="selectedFolder = null" />
+    <ImportBatchDetails 
+      ref="batchDetailsRef" 
+      :batch="selectedBatch" 
+      :base-id="selectedRepo.uuid"
+      @close="selectedBatch = null"
+      @retry="onRetryBatch"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { filesize } from 'filesize'
-import { ChevronDownIcon, FileIcon, FileImageIcon, FilePlusIcon, FileSpreadsheetIcon, FileTextIcon, FolderIcon, FolderPlusIcon, SearchIcon, SquareIcon, Trash2Icon, XIcon } from 'lucide-vue-next'
+import { 
+  AlertCircleIcon, 
+  CheckCircle2Icon, 
+  ChevronDownIcon, 
+  ClockIcon, 
+  FileIcon, 
+  FileImageIcon, 
+  FilePlusIcon, 
+  FileSpreadsheetIcon, 
+  FileTextIcon, 
+  FolderIcon, 
+  FolderPlusIcon, 
+  LoaderIcon,
+  SearchIcon, 
+  SquareIcon, 
+  Trash2Icon, 
+  XCircleIcon,
+  XIcon 
+} from 'lucide-vue-next'
 import { extensionToMimeType } from 'multi-llm-ts'
 import { computed, ref } from 'vue'
 import Dialog from '@renderer/utils/dialog'
 import { togglePanel } from '@renderer/utils/panel'
 import { useDocRepoEvents } from '@composables/useDocRepoEvents'
+import { useImportBatch } from '@composables/useImportBatch'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
-import { DocumentBase, DocumentSource } from 'types/rag'
+import { DocumentBase, DocumentSource, ImportBatch } from 'types/rag'
 import Folder from './Folder.vue'
+import ImportBatchDetails from './ImportBatchDetails.vue'
 
 // props
 const props = defineProps<{
@@ -80,9 +131,15 @@ const props = defineProps<{
 // use composable for IPC events
 const { loading, processingItems } = useDocRepoEvents('file')
 
+// use import batch composable
+const currentRepoId = computed(() => props.selectedRepo?.uuid ?? null)
+const { batches, findBatchForOrigin, retryBatch } = useImportBatch(currentRepoId)
+
 // internal state
 const folderRef = ref<InstanceType<typeof Folder> | null>(null)
+const batchDetailsRef = ref<InstanceType<typeof ImportBatchDetails> | null>(null)
 const selectedFolder = ref<DocumentSource | null>(null)
+const selectedBatch = ref<ImportBatch | null>(null)
 const taskIds = ref<Map<string, string>>(new Map()) // Map doc.uuid to taskId
 
 const files = computed(() => {
@@ -115,6 +172,66 @@ const docIcon = (doc: DocumentSource) => {
     return FolderIcon
   }
   return FileIcon
+}
+
+const getBatchForDoc = (doc: DocumentSource): ImportBatch | undefined => {
+  return findBatchForOrigin(doc.origin)
+}
+
+const getBatchFile = (doc: DocumentSource) => {
+  const batch = getBatchForDoc(doc)
+  if (!batch) return null
+  return batch.files.find(f => f.origin === doc.origin) || null
+}
+
+const getBatchStatus = (doc: DocumentSource): string => {
+  const batch = getBatchForDoc(doc)
+  return batch?.status ?? 'done'
+}
+
+const getBatchStatusIcon = (doc: DocumentSource) => {
+  const status = getBatchStatus(doc)
+  switch (status) {
+    case 'pending': return ClockIcon
+    case 'processing': return LoaderIcon
+    case 'done': return CheckCircle2Icon
+    case 'partial': return AlertCircleIcon
+    case 'failed': return XCircleIcon
+    default: return CheckCircle2Icon
+  }
+}
+
+const getBatchStatusText = (doc: DocumentSource): string => {
+  const batch = getBatchForDoc(doc)
+  if (!batch) return t('docRepo.status.done')
+  const failedCount = batch.files.filter(f => f.status === 'failed').length
+  const doneCount = batch.files.filter(f => f.status === 'done').length
+  if (batch.status === 'partial' || batch.status === 'failed') {
+    return `${failedCount} ${t('docRepo.batch.failedShort')}`
+  }
+  if (batch.status === 'processing') {
+    return `${doneCount}/${batch.files.length}`
+  }
+  if (batch.status === 'done') {
+    return `${doneCount} ${t('docRepo.batch.doneShort')}`
+  }
+  return t(`docRepo.batch.status.${batch.status}`)
+}
+
+const onViewBatchDetails = (doc: DocumentSource) => {
+  const batch = getBatchForDoc(doc)
+  if (batch) {
+    selectedBatch.value = batch
+    batchDetailsRef.value?.show()
+  }
+}
+
+const onRetryBatch = async (batchId: string) => {
+  try {
+    await retryBatch(batchId)
+  } catch (error) {
+    console.error('Error retrying batch:', error)
+  }
 }
 
 const onAddFiles = async () => {
@@ -253,3 +370,38 @@ const onCancelTask = async (doc: DocumentSource) => {
 }
 
 </script>
+
+<style scoped>
+
+.batch-status {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  transition: all 0.2s ease;
+}
+
+.batch-status:hover {
+  transform: scale(1.02);
+}
+
+.batch-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.batch-pending { color: var(--color-on-surface-variant); background: var(--color-surface-base); }
+.batch-processing { color: var(--color-primary); background: var(--color-primary-container); }
+.batch-done { color: var(--color-success); background: var(--color-success-container); }
+.batch-partial { color: var(--color-warning); background: var(--color-warning-container); }
+.batch-failed { color: var(--color-error); background: var(--color-error-container); }
+
+.batch-processing .batch-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+</style>

@@ -127,7 +127,12 @@ export const DOCREPO = {
   IS_EMBEDDING_AVAILABLE: 'docrepo-is-embedding-available',
   GET_CURRENT_QUEUE_ITEM: 'docrepo-get-current-queue-item',
   IS_SOURCE_SUPPORTED: 'docrepo-is-source-supported',
-  SCAN_FOR_UPDATES: 'docrepo-scan-for-updates'
+  SCAN_FOR_UPDATES: 'docrepo-scan-for-updates',
+  GET_BATCHES: 'docrepo-get-batches',
+  GET_BATCH: 'docrepo-get-batch',
+  RETRY_BATCH: 'docrepo-retry-batch',
+  RETRY_FILE: 'docrepo-retry-file',
+  REMOVE_BATCH: 'docrepo-remove-batch'
 } as const;
 
 export const AUTOMATION = {
@@ -361,6 +366,8 @@ export type IpcSignal =
   | 'docrepo-add-document-error'  // Document add failed
   | 'docrepo-del-document-done'   // Document deleted
   | 'docrepo-del-document-error'  // Document delete failed
+  | 'docrepo-batch-update'        // Import batch status update
+  | 'docrepo-file-indexing-start' // File indexing started with chunk count
   // Workspaces & agents
   | 'workspaces-updated'          // Workspaces list changed
   | 'agents-updated'              // Agents list changed

@@ -738,6 +738,31 @@ export const installIpc = (
     await docRepo.doScanForUpdates(baseId, forceWebRescan);
   });
 
+  ipcMain.handle(IPC.DOCREPO.GET_BATCHES, async (_, payload) => {
+    const { baseId } = payload;
+    return docRepo.getBatches(baseId);
+  });
+
+  ipcMain.handle(IPC.DOCREPO.GET_BATCH, async (_, payload) => {
+    const { batchId } = payload;
+    return docRepo.getBatch(batchId);
+  });
+
+  ipcMain.handle(IPC.DOCREPO.RETRY_BATCH, async (_, payload) => {
+    const { batchId } = payload;
+    await docRepo.retryFailedFiles(batchId);
+  });
+
+  ipcMain.handle(IPC.DOCREPO.RETRY_FILE, async (_, payload) => {
+    const { baseId, batchId, fileUuid } = payload;
+    await docRepo.retryFile(baseId, batchId, fileUuid);
+  });
+
+  ipcMain.handle(IPC.DOCREPO.REMOVE_BATCH, async (_, payload) => {
+    const { baseId, batchId } = payload;
+    docRepo.removeBatch(baseId, batchId);
+  });
+
   ipcMain.on(IPC.MCP.IS_AVAILABLE, (event) => {
     event.returnValue = mcp !== null;
   });

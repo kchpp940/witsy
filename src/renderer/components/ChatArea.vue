@@ -21,15 +21,6 @@
       <div class="created-at" v-if="chat?.title && chat?.createdAt">{{ t('chat.startedAt', { date: formatDate(chat.createdAt) }) }}</div>
       <div class="flex-push"></div>
 
-      <ButtonIcon
-        class="context-panel-toggle"
-        @click="toggleContextPanel"
-        v-tooltip="{ text: t('contextPanel.toggleTooltip'), position: 'bottom-right' }"
-      >
-        <LayersIcon />
-        <span class="context-badge" v-if="activeContextCount > 0">{{ activeContextCount }}</span>
-      </ButtonIcon>
-
       <ButtonIcon class="settings" @click="showModelSettings = !showModelSettings" v-if="store.isFeatureEnabled('chat.settings')">
         <SlidersHorizontalIcon />
       </ButtonIcon>
@@ -86,7 +77,7 @@
           <!-- <MoreVerticalIcon class="icon" @click="onMenu" />
         </div> -->
 
-        <MessageList class="chat-content-main" :chat="chat" :conversation-mode="conversationMode" v-if="chat?.hasMessages()" ref="messageList" @view-snapshot="onViewSnapshot" />
+        <MessageList class="chat-content-main" :chat="chat" :conversation-mode="conversationMode" v-if="chat?.hasMessages()" ref="messageList" />
         
         <EmptyChat class="chat-content-main" @run-agent="onRunAgent" v-else />
         
@@ -115,26 +106,6 @@
       </div>
       
       <ModelSettings class="model-settings" :class="{ visible: showModelSettings }" :chat="chat" @close="showModelSettings = false"/>
-      
-      <ConversationContextPanel
-        class="context-panel"
-        :class="{ visible: isContextPanelVisible }"
-        :context-state="contextState"
-        :temporarily-disabled="temporarilyDisabled"
-        :active-context-count="activeContextCount"
-        @close="hideContextPanel"
-        @toggle-tool="toggleToolTempDisabled"
-        @toggle-docrepo="toggleDocrepoTempDisabled"
-        @toggle-model="toggleModelTempDisabled"
-        @toggle-instructions="toggleInstructionsTempDisabled"
-        @reset="resetTempDisabled"
-      />
-
-      <MessageContextSnapshotViewer
-        :visible="showSnapshotViewer"
-        :snapshot="viewingSnapshot"
-        @close="onCloseSnapshotViewer"
-      />
     
     </main>
 
@@ -146,18 +117,15 @@
 import Chat from '@models/chat'
 import Dialog from '@renderer/utils/dialog'
 import useTipsManager from '@renderer/utils/tips_manager'
-import { useConversationContext, type UseConversationContextReturn } from '@composables/useConversationContext'
 import ModelSettings from '@screens/ModelSettings.vue'
 import { t } from '@services/i18n'
 import LlmFactory, { ILlmManager } from '@services/llms/llm'
 import { exportToPdf } from '@services/pdf'
 import { kMediaChatId, store } from '@services/store'
-import { LayersIcon, MessageCirclePlusIcon, MoreVerticalIcon, PanelRightCloseIcon, PanelRightOpenIcon, SlidersHorizontalIcon, X } from 'lucide-vue-next'
+import { MessageCirclePlusIcon, MoreVerticalIcon, PanelRightCloseIcon, PanelRightOpenIcon, SlidersHorizontalIcon, X } from 'lucide-vue-next'
 import { Expert, Message } from 'types/index'
-import { computed, ComputedRef, inject, provide, ref, toRef } from 'vue'
+import { computed, ComputedRef, inject, ref } from 'vue'
 import ButtonIcon from './ButtonIcon.vue'
-import ConversationContextPanel from './ConversationContextPanel.vue'
-import MessageContextSnapshotViewer from './MessageContextSnapshotViewer.vue'
 import { MenuPosition } from './ContextMenuPlus.vue'
 import ContextMenuTrigger from './ContextMenuTrigger.vue'
 import EmptyChat from './EmptyChat.vue'
@@ -165,6 +133,11 @@ import MessageList from './MessageList.vue'
 import SearchNav from './SearchNav.vue'
 import Prompt, { ConversationMode, SendPromptParams } from './Prompt.vue'
 import type { ChatCallbacks } from '@screens/Chat.vue'
+
+const chatCallbacks = inject<ChatCallbacks>('chat-callbacks')
+const isGenerating = inject<ComputedRef<boolean>>('isGenerating', computed(() => false))
+const tipsManager = useTipsManager(store)
+const llmManager: ILlmManager = LlmFactory.manager(store.config)
 
 const props = defineProps({
   chat: {
@@ -176,38 +149,6 @@ const props = defineProps({
     default: false,
   }
 })
-
-const chatCallbacks = inject<ChatCallbacks>('chat-callbacks')
-const isGenerating = inject<ComputedRef<boolean>>('isGenerating', computed(() => false))
-const tipsManager = useTipsManager(store)
-const llmManager: ILlmManager = LlmFactory.manager(store.config)
-
-const chatRef = toRef(() => props.chat)
-const conversationContext = useConversationContext({
-  chat: chatRef,
-  isGenerating
-})
-
-const {
-  isPanelVisible: isContextPanelVisible,
-  contextState,
-  activeContextCount,
-  temporarilyDisabled,
-  toggleToolTempDisabled,
-  toggleDocrepoTempDisabled,
-  toggleModelTempDisabled,
-  toggleInstructionsTempDisabled,
-  resetTempDisabled,
-  getEffectiveToolSelection,
-  getEffectiveDocrepos,
-  getEffectiveInstructions,
-  getEffectiveContextSnapshot,
-  showPanel: showContextPanel,
-  hidePanel: hideContextPanel,
-  togglePanel: toggleContextPanel,
-} = conversationContext
-
-provide<UseConversationContextReturn>('conversation-context', conversationContext)
 
 const formatDate = (timestamp: number) => {
   const date = new Date(timestamp)
@@ -267,8 +208,6 @@ const messageList = ref<InstanceType<typeof MessageList>|null>(null)
 const prompt= ref<typeof Prompt>(null)
 const conversationMode = ref<ConversationMode>('off')
 const showModelSettings = ref(false)
-const showSnapshotViewer = ref(false)
-const viewingSnapshot = ref<any>(undefined)
 
 const emit = defineEmits(['prompt', 'stop-generation', 'toggle-sidebar'])
 
@@ -281,18 +220,7 @@ const onSetEngineModel = (engine: string, model: string) => {
 }
 
 const onSendPrompt = (payload: SendPromptParams) => {
-  const effectivePayload: SendPromptParams = {
-    ...payload,
-    instructions: getEffectiveInstructions() || payload.instructions,
-    docrepos: getEffectiveDocrepos() || payload.docrepos,
-  }
-  emit('prompt', {
-    ...effectivePayload,
-    effectiveTools: getEffectiveToolSelection(),
-    contextSnapshot: getEffectiveContextSnapshot(),
-  })
-  resetTempDisabled()
-  hideContextPanel()
+  emit('prompt', payload)
 }
 
 const onRunAgent = (agentId?: string) => {
@@ -305,16 +233,6 @@ const onStopGeneration = () => {
 
 const toggleSideBar = () => {
   emit('toggle-sidebar')
-}
-
-const onViewSnapshot = (snapshot: any) => {
-  viewingSnapshot.value = snapshot
-  showSnapshotViewer.value = true
-}
-
-const onCloseSnapshotViewer = () => {
-  showSnapshotViewer.value = false
-  viewingSnapshot.value = undefined
 }
 
 const onNewChat = () => {
@@ -622,49 +540,6 @@ defineExpose({
 
   &.visible {
     width: var(--info-panel-width);
-  }
-}
-
-.context-panel-toggle {
-  position: relative;
-
-  .context-badge {
-    position: absolute;
-    top: -2px;
-    right: -2px;
-    background-color: var(--highlight-color);
-    color: var(--color-surface);
-    font-size: 10px;
-    font-weight: 600;
-    min-width: 14px;
-    height: 14px;
-    border-radius: 7px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 4px;
-    line-height: 1;
-  }
-}
-
-.context-panel {
-  position: absolute;
-  top: -1px;
-  bottom: 0;
-  right: -1px;
-  
-  width: 0px;
-  transition: width 0.15s ease-in-out;
-  overflow: hidden;
-
-  &.visible {
-    width: var(--info-panel-width);
-  }
-}
-
-header {
-  .context-panel-toggle {
-    top: -2px;
   }
 }
 </style>

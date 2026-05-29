@@ -3,12 +3,11 @@ import { Size } from 'electron'
 import { Attachment as IAttachmentBase, Message as IMessageBase, LlmChunk, LlmChunkTool, LlmModelOpts, LlmToolCall, LlmUsage, PluginTool } from 'multi-llm-ts'
 import { Application, RunCommandParams } from './automation'
 import { Configuration } from './config'
-import { ContextSnapshot } from './context_panel'
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './file'
 import { ListDirectoryResponse } from './filesystem'
 import { ToolSelection } from './llm'
 import { McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
-import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './rag'
+import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, ImportBatch, SourceType } from './rag'
 import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from './skills'
 import { Workspace, WorkspaceHeader } from './workspace'
 import { A2APromptOpts, Agent, AgentRun, RunningAgentRuns } from './agents'
@@ -80,7 +79,6 @@ export interface Message extends IMessageBase {
   agentId?: string
   agentRunId?: string
   a2aContext?: A2APromptOpts
-  contextSnapshot?: ContextSnapshot
   transient: boolean
   status?: string
   toolCalls: ToolCall[]
@@ -98,7 +96,6 @@ export interface Message extends IMessageBase {
   isVideo(): boolean
   delete(): void
   updateContent(newContent: string): void
-  toJSON(): any
 }
 
 export type CustomInstruction = {
@@ -511,6 +508,11 @@ declare global {
         query(id: string, text: string): Promise<DocRepoQueryResponseItem[]>
         getCurrentQueueItem(): Promise<DocumentQueueItem|null>
         scanForUpdates(baseId: string, forceWebRescan?: boolean): Promise<void>
+        getBatches(baseId: string): Promise<ImportBatch[]>
+        getBatch(batchId: string): Promise<ImportBatch|undefined>
+        retryBatch(batchId: string): Promise<void>
+        retryFile(baseId: string, batchId: string, fileUuid: string): Promise<void>
+        removeBatch(baseId: string, batchId: string): Promise<void>
       },
       readaloud: {
         closePalette(sourceApp: Application): void

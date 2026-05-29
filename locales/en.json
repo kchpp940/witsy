@@ -204,28 +204,6 @@
     "write": "Write",
     "yes": "Yes"
   },
-  "contextPanel": {
-    "title": "Conversation Context",
-    "toggleTooltip": "View conversation context",
-    "model": "Model",
-    "tools": "Tools",
-    "docrepos": "Knowledge Bases",
-    "agent": "Agent",
-    "instructions": "System Instructions",
-    "workspace": "Workspace",
-    "tempDisable": "Temporarily disable",
-    "tempEnable": "Temporarily enable",
-    "noActiveContext": "No active context for this conversation",
-    "tempDisabledWarning": "Some context items are temporarily disabled for this message only",
-    "resetAll": "Reset All"
-  },
-  "messageContext": {
-    "title": "Message Context",
-    "disabled": "OFF",
-    "enabled": "ON",
-    "snapshotTime": "Snapshot taken",
-    "noSnapshot": "No context snapshot available for this message"
-  },
   "agent": {
     "copySuffix": "Copy",
     "create": {
@@ -998,6 +976,47 @@
         "scanForChanges": "Scan for changes",
         "viewContents": "View folder contents"
       }
+    },
+    "batch": {
+      "sourceType": {
+        "folder": "Folder",
+        "file": "File"
+      },
+      "status": {
+        "pending": "Pending",
+        "parsing": "Parsing",
+        "indexing": "Indexing",
+        "done": "Done",
+        "failed": "Failed",
+        "processing": "Processing",
+        "partial": "Partial"
+      },
+      "statusLabel": "Status",
+      "chunks": "chunks",
+      "summary": {
+        "startedAt": "Started at",
+        "status": "Status",
+        "progress": "Progress",
+        "failed": "Failed",
+        "filesDone": "files done",
+        "files": "files"
+      },
+      "files": {
+        "title": "Files",
+        "chunks": "{count} chunks"
+      },
+      "actions": {
+        "retryFailed": "Retry Failed",
+        "retryAllFailed": "Retry All Failed",
+        "close": "Close"
+      },
+      "tooltip": {
+        "viewDetails": "Click to view import details",
+        "retryFile": "Retry this file"
+      },
+      "empty": "No import batch data available",
+      "failedShort": "failed",
+      "doneShort": "done"
     },
     "web": {
       "addUrl": "Add URL",

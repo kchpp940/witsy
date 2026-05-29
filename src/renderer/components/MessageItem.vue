@@ -14,11 +14,6 @@
           <span class="edited-indicator" v-if="message.role == 'assistant' && message.edited">{{ t('chat.edited') }}</span>
         </div>
       </template>
-      <MessageContextBadge 
-        :snapshot="message.contextSnapshot" 
-        class="context-badge"
-        @view-snapshot="$emit('view-snapshot', $event)"
-      />
     </div>
     
     <div class="message-body" @contextmenu="onContextMenu">
@@ -94,7 +89,6 @@ import UserAvatar from '@assets/person.crop.circle.svg?component'
 import AttachmentView from '@components/Attachment.vue'
 import EngineLogo from '@components/EngineLogo.vue'
 import Loader from '@components/Loader.vue'
-import MessageContextBadge from '@components/MessageContextBadge.vue'
 import MessageItemActions from '@components/MessageItemActions.vue'
 import MessageItemBody from '@components/MessageItemBody.vue'
 import MessageItemMediaBlock from '@components/MessageItemMediaBlock.vue'
@@ -136,7 +130,7 @@ const props = defineProps({
   showActions: { type: Boolean, default: true },
 })
 
-const emits = defineEmits(['media-loaded', 'view-snapshot'])
+const emits = defineEmits(['media-loaded'])
 
 const div = ref<HTMLElement|null>(null)
 const hovered = ref(false)
@@ -361,10 +355,6 @@ defineExpose({
   font-size: var(--font-size-12);
   color: var(--color-on-surface-variant);
   font-style: italic;
-}
-
-.context-badge {
-  margin-left: auto;
 }
 
 .edit-container {

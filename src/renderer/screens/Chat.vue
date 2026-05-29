@@ -626,10 +626,10 @@ const onDeleteFolder = async (folderId: string) => {
 
 }
 
-const onSendPrompt = async (params: SendPromptParams & { effectiveTools?: any, contextSnapshot?: any }) => {
+const onSendPrompt = async (params: SendPromptParams) => {
 
   // deconstruct params
-  const { instructions, prompt, attachments, docrepos, expert, skill, execMode, effectiveTools, contextSnapshot } = params
+  const { instructions, prompt, attachments, docrepos, expert, skill, execMode } = params
 
   // capture the current session for this generation (allows parallel chats)
   const session = activeSession.value
@@ -682,92 +682,77 @@ const onSendPrompt = async (params: SendPromptParams & { effectiveTools?: any, c
   session.abortController = new AbortController()
   setSessionStatus(sessionChatId, 'generating')
 
-  // Save original tools and apply effective tools if provided
-  const originalTools = session.assistant.chat.tools
-  if (effectiveTools !== undefined) {
-    session.assistant.chat.tools = effectiveTools
-  }
+  // prompt
+  const rc = await session.assistant.prompt(prompt, {
+    model: session.assistant.chat.model,
+    instructions: instructions || session.assistant.chat.instructions,
+    attachments: attachments || [],
+    docrepos: docrepos || null,
+    expert: expert || null,
+    skill: skill || null,
+    execMode: execMode || 'prompt',
+    abortSignal: session.abortController.signal,
+  }, (chunk) => {
 
-  try {
-    // prompt
-    const rc = await session.assistant.prompt(prompt, {
-      model: session.assistant.chat.model,
-      instructions: instructions || session.assistant.chat.instructions,
-      attachments: attachments || [],
-      docrepos: docrepos || null,
-      expert: expert || null,
-      skill: skill || null,
-      execMode: execMode || 'prompt',
-      abortSignal: session.abortController.signal,
-      contextSnapshot,
-    }, (chunk) => {
+    // only emit chunk events for the active session
+    if (sessionChatId === activeSessionId.value) {
+      latestChunk.value = chunk
+    }
 
-      // only emit chunk events for the active session
-      if (sessionChatId === activeSessionId.value) {
-        latestChunk.value = chunk
-      }
-
-      // computer use
-      if (isUsingComputer()) {
-        window.api.computer.updateStatus(chunk)
-      }
-
-    }, async (event: GenerationEvent) => {
-
-      if (event === 'before_generation') {
-
-        // not very nice but gets the message list scrolling (only for active session)
-        if (sessionChatId === activeSessionId.value) {
-          latestChunk.value = {
-            type: 'content',
-            text: '',
-            done: false,
-          } as LlmChunkContent
-        }
-
-        // for computer use
-        if (isUsingComputer()) {
-          window.api.computer.start()
-        }
-
-        // make sure the chat is part of history
-        if (!session.assistant.chat.temporary && !store.history.chats.find((c) => c.uuid === session.assistant.chat.uuid)) {
-          session.assistant.chat.initTitle()
-          store.addChat(session.assistant.chat)
-        }
-
-      } else if (event === 'plugins_disabled') {
-        tipsManager.showTip('pluginsDisabled')
-      } else if (event === 'before_title') {
-        store.saveHistory()
-      }
-    })
-
-    // for computer use
+    // computer use
     if (isUsingComputer()) {
-      window.api.computer.close()
+      window.api.computer.updateStatus(chunk)
     }
 
-    // done with deep research (only for active session)
-    if (rc === 'success' && sessionChatId === activeSessionId.value) {
-      chatArea.value?.setDeepResearch(false)
-    }
+  }, async (event: GenerationEvent) => {
 
-    // generation complete - update status and cleanup if not active
-    setSessionStatus(sessionChatId, 'idle')
-    if (sessionChatId !== activeSessionId.value) {
-      delete sessions.value[sessionChatId]
-    }
+    if (event === 'before_generation') {
 
-    // save
-    store.saveHistory()
+      // not very nice but gets the message list scrolling (only for active session)
+      if (sessionChatId === activeSessionId.value) {
+        latestChunk.value = {
+          type: 'content',
+          text: '',
+          done: false,
+        } as LlmChunkContent
+      }
 
-  } finally {
-    // Restore original tools if we temporarily changed them
-    if (effectiveTools !== undefined) {
-      session.assistant.chat.tools = originalTools
+      // for computer use
+      if (isUsingComputer()) {
+        window.api.computer.start()
+      }
+
+      // make sure the chat is part of history
+      if (!session.assistant.chat.temporary && !store.history.chats.find((c) => c.uuid === session.assistant.chat.uuid)) {
+        session.assistant.chat.initTitle()
+        store.addChat(session.assistant.chat)
+      }
+
+    } else if (event === 'plugins_disabled') {
+      tipsManager.showTip('pluginsDisabled')
+    } else if (event === 'before_title') {
+      store.saveHistory()
     }
+  })
+
+  // for computer use
+  if (isUsingComputer()) {
+    window.api.computer.close()
   }
+
+  // done with deep research (only for active session)
+  if (rc === 'success' && sessionChatId === activeSessionId.value) {
+    chatArea.value?.setDeepResearch(false)
+  }
+
+  // generation complete - update status and cleanup if not active
+  setSessionStatus(sessionChatId, 'idle')
+  if (sessionChatId !== activeSessionId.value) {
+    delete sessions.value[sessionChatId]
+  }
+
+  // save
+  store.saveHistory()
 
 }
 
