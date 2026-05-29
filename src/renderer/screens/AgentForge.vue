@@ -80,19 +80,10 @@ const runningExecutions = computed(() => {
   return map
 })
 
-const onWorkspaceSwitched = () => {
-  // Reset view state and return to list mode
-  mode.value = 'list'
-  selected.value = null
-  // Refresh running runs from main process
-  runningAgentRuns.value = window.api.agents.getRunningRuns()
-}
-
 onMounted(() => {
   // Initialize running state from main process
   runningAgentRuns.value = window.api.agents.getRunningRuns()
   onIpcEvent('agent-run-update', onAgentRunUpdate)
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
 })
 
 const onAgentRunUpdate = (data: { agentId: string, runId: string | null, runningAgentRuns: RunningAgentRuns }) => {

@@ -129,7 +129,6 @@ const processAction = async (params: DocReposViewParams) => {
 
 onMounted(async () => {
   onIpcEvent('docrepo-modified', loadDocRepos)
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
   loadDocRepos()
 
   // Watch for viewParams actions
@@ -140,22 +139,15 @@ onMounted(async () => {
   }, { immediate: true })
 })
 
-const onWorkspaceSwitched = () => {
-  // Clear all selection and view state on workspace switch
-  mode.value = 'list'
-  selectedRepo.value = null
-  // Reload doc repos for new workspace
-  loadDocRepos()
-}
-
 const loadDocRepos = () => {
+  const selectedRepoId = selectedRepo.value?.uuid
   const repos = window.api.docrepo?.list(store.config.workspaceId)
   docRepos.value = repos ?? []
-  // Always clear selection on load for workspace isolation
-  if (docRepos.value.length > 0) {
+  if (selectedRepoId) {
+    selectRepo(docRepos.value.find((repo: DocumentBase) => repo.uuid == selectedRepoId))
+  } else if (docRepos.value.length > 0) {
+    // Select the first repository if none is currently selected
     selectRepo(docRepos.value[0])
-  } else {
-    selectRepo(null)
   }
 }
 

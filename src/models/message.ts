@@ -2,6 +2,7 @@
 import { LlmChunkContent, LlmChunkTool, LlmRole, LlmUsage, Message as MessageBase } from 'multi-llm-ts'
 import { Message as IMessage, MessageExecutionMode, MessageType, ToolCall } from 'types'
 import { A2APromptOpts } from 'types/agents'
+import { ContextSnapshot } from 'types/context_panel'
 import { Skill, SkillFileManifestItem } from 'types/skills'
 import Attachment from './attachment'
 import Expert from './expert'
@@ -20,6 +21,7 @@ export default class Message extends MessageBase implements IMessage {
   agentId?: string
   agentRunId?: string
   a2aContext?: A2APromptOpts
+  contextSnapshot?: ContextSnapshot
   transient: boolean
   status?: string
   usage?: LlmUsage
@@ -69,6 +71,7 @@ export default class Message extends MessageBase implements IMessage {
     message.agentId = obj.agentId || undefined
     message.agentRunId = obj.agentRunId || undefined
     message.a2aContext = obj.a2aContext || undefined
+    message.contextSnapshot = obj.contextSnapshot || undefined
     message.usage = obj.usage || undefined
     message.edited = obj.edited || false
 
@@ -113,6 +116,35 @@ export default class Message extends MessageBase implements IMessage {
     // done
     return message
   
+  }
+
+  toJSON(): any {
+    return {
+      role: this.role,
+      content: this.content,
+      reasoning: this.reasoning,
+      toolCalls: this.toolCalls,
+      uuid: this.uuid,
+      type: this.type,
+      uiOnly: this.uiOnly,
+      execMode: this.execMode,
+      createdAt: this.createdAt,
+      engine: this.engine,
+      model: this.model,
+      expert: this.expert,
+      skill: this.skill,
+      agentId: this.agentId,
+      agentRunId: this.agentRunId,
+      a2aContext: this.a2aContext,
+      contextSnapshot: this.contextSnapshot,
+      transient: this.transient,
+      status: this.status,
+      usage: this.usage,
+      edited: this.edited,
+      attachments: this.attachments,
+      thoughtSignature: this.thoughtSignature,
+      reasoningDetails: this.reasoningDetails,
+    }
   }
 
   get contentForModel(): string {

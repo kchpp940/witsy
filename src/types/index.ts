@@ -3,6 +3,7 @@ import { Size } from 'electron'
 import { Attachment as IAttachmentBase, Message as IMessageBase, LlmChunk, LlmChunkTool, LlmModelOpts, LlmToolCall, LlmUsage, PluginTool } from 'multi-llm-ts'
 import { Application, RunCommandParams } from './automation'
 import { Configuration } from './config'
+import { ContextSnapshot } from './context_panel'
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './file'
 import { ListDirectoryResponse } from './filesystem'
 import { ToolSelection } from './llm'
@@ -79,6 +80,7 @@ export interface Message extends IMessageBase {
   agentId?: string
   agentRunId?: string
   a2aContext?: A2APromptOpts
+  contextSnapshot?: ContextSnapshot
   transient: boolean
   status?: string
   toolCalls: ToolCall[]
@@ -96,6 +98,7 @@ export interface Message extends IMessageBase {
   isVideo(): boolean
   delete(): void
   updateContent(newContent: string): void
+  toJSON(): any
 }
 
 export type CustomInstruction = {
@@ -231,12 +234,12 @@ export interface Store {
   saveHistory(): void
   saveSettings(): void
   load(): void
-  loadWorkspace(workspaceId?: string): void
+  loadWorkspace(): void
   loadSettings(): void
-  loadCommands(workspaceId?: string): void
-  loadExperts(workspaceId?: string): void
-  loadAgents(workspaceId?: string): void
-  loadHistory(workspaceId?: string): void
+  loadCommands(): void
+  loadExperts(): void
+  loadAgents(): void
+  loadHistory(): void
   initChatWithDefaults(chat: Chat): void
   addChat(chat: Chat, folderId?: string): void
   removeChat(chat: Chat): void

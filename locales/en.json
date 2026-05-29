@@ -204,6 +204,28 @@
     "write": "Write",
     "yes": "Yes"
   },
+  "contextPanel": {
+    "title": "Conversation Context",
+    "toggleTooltip": "View conversation context",
+    "model": "Model",
+    "tools": "Tools",
+    "docrepos": "Knowledge Bases",
+    "agent": "Agent",
+    "instructions": "System Instructions",
+    "workspace": "Workspace",
+    "tempDisable": "Temporarily disable",
+    "tempEnable": "Temporarily enable",
+    "noActiveContext": "No active context for this conversation",
+    "tempDisabledWarning": "Some context items are temporarily disabled for this message only",
+    "resetAll": "Reset All"
+  },
+  "messageContext": {
+    "title": "Message Context",
+    "disabled": "OFF",
+    "enabled": "ON",
+    "snapshotTime": "Snapshot taken",
+    "noSnapshot": "No context snapshot available for this message"
+  },
   "agent": {
     "copySuffix": "Copy",
     "create": {

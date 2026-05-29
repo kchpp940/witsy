@@ -72,7 +72,7 @@
 <script setup lang="ts">
 
 import { icons, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-vue-next'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import Dialog from '@renderer/utils/dialog'
 import useReorderTable from '@composables/reorder_table'
 import { t } from '@services/i18n'
@@ -158,25 +158,11 @@ const saveWebapps = () => {
   window.api.workspace.save(JSON.parse(JSON.stringify(store.workspace)))
 }
 
-const onWorkspaceSwitched = () => {
-  // Clear all UI state
-  selected.value = null
-  load()
-}
-
 const load = () => {
   webapps.value = [...(store.workspace?.webapps || [])]
   evictionMinutes.value = store.config.general.webappEvictionMinutes || 30
   selected.value = null
 }
-
-onMounted(() => {
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
-})
-
-onBeforeUnmount(() => {
-  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
-})
 
 defineExpose({ load })
 

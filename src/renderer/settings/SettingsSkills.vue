@@ -22,7 +22,7 @@ import SkillsList from '@components/SkillsList.vue'
 import Dialog from '@renderer/utils/dialog'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 
 type SkillDraft = {
   id?: string
@@ -35,12 +35,6 @@ type SkillDraft = {
 
 const edited = ref<SkillDraft | null>(null)
 const list = ref<{ load: () => void } | null>(null)
-
-const onWorkspaceSwitched = () => {
-  // Clear all UI state
-  edited.value = null
-  load()
-}
 
 const onCreate = () => {
   edited.value = {
@@ -96,14 +90,6 @@ const onSkillModified = async (payload: SkillDraft | null) => {
 const load = () => {
   list.value?.load()
 }
-
-onMounted(() => {
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
-})
-
-onBeforeUnmount(() => {
-  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
-})
 
 defineExpose({ load })
 

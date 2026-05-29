@@ -26,7 +26,7 @@ import WebAppsList from '@components/WebAppsList.vue'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { WebApp } from 'types/workspace'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 
 const list = ref(null)
 const selected = ref<WebApp | null>(null)
@@ -51,14 +51,6 @@ const onWebappModified = (payload: WebApp | null) => {
   // Cancel
   if (!payload) {
     edited.value = null
-    return
-  }
-
-  // Ensure we're working with the current workspace's data
-  const workspaceId = store.config.workspaceId
-  if (store.workspace?.uuid !== workspaceId) {
-    edited.value = null
-    load()
     return
   }
 
@@ -102,33 +94,12 @@ const onWebappModified = (payload: WebApp | null) => {
 }
 
 const saveWorkspace = () => {
-  // Ensure workspace uuid matches the active workspaceId before saving
-  const workspaceId = store.config.workspaceId
-  if (store.workspace?.uuid !== workspaceId) {
-    // Reload the correct workspace data
-    store.loadWorkspace(workspaceId)
-  }
   window.api.workspace.save(JSON.parse(JSON.stringify(store.workspace)))
-}
-
-const onWorkspaceSwitched = () => {
-  // Clear all UI state
-  selected.value = null
-  edited.value = null
-  load()
 }
 
 const load = () => {
   list.value?.load()
 }
-
-onMounted(() => {
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
-})
-
-onBeforeUnmount(() => {
-  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
-})
 
 defineExpose({ load })
 
