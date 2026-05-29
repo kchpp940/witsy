@@ -210,7 +210,7 @@ test('Open Chat window', async () => {
 })
 
 test('Open Settings window', async () => {
-  window.openMainWindow({ queryParams: { view: 'settings' } })
+  window.openSettingsWindow()
   expect(BrowserWindow.prototype.constructor).toHaveBeenLastCalledWith(expect.objectContaining({
     queryParams: { view: 'settings', }
   }))
@@ -221,7 +221,7 @@ test('Open Settings window', async () => {
 
 test('Switch to Settings window', async () => {
   window.openMainWindow()
-  window.openMainWindow({ queryParams: { view: 'settings' } })
+  window.openSettingsWindow()
   expect(BrowserWindow.prototype.loadURL).toHaveBeenLastCalledWith('http://localhost:3000/?#')
   expect(BrowserWindow.prototype.webContents.send).toHaveBeenCalledWith('query-params', { view: 'settings' })
 })
@@ -296,7 +296,7 @@ test('Open Readaloud window', async () => {
 })
 
 test('Open Transcribe window', async () => {
-  window.openMainWindow({ queryParams: { view: 'booth' } })
+  window.openAudioBooth()
   expect(BrowserWindow.prototype.constructor).toHaveBeenLastCalledWith(expect.objectContaining({
     queryParams: { view: 'booth', }
   }))
@@ -312,7 +312,7 @@ test('Open Scratchpad via IPC', async () => {
 });
 
 test('Open Realtime window', async () => {
-  window.openMainWindow({ queryParams: { view: 'voice-mode' } })
+  window.openRealtimeChatWindow()
   expect(BrowserWindow.prototype.constructor).toHaveBeenLastCalledWith(expect.objectContaining({
     queryParams: { view: 'voice-mode', }
   }))
@@ -321,7 +321,7 @@ test('Open Realtime window', async () => {
 })
 
 test('Open Design Studio window', async () => {
-  window.openMainWindow({ queryParams: { view: 'studio' } })
+  window.openDesignStudioWindow()
   expect(BrowserWindow.prototype.constructor).toHaveBeenLastCalledWith(expect.objectContaining({
     queryParams: { view: 'studio', }
   }))
@@ -332,7 +332,7 @@ test('Open Design Studio window', async () => {
 
 test('Switch to Design Studio window', async () => {
   window.openMainWindow()
-  window.openMainWindow({ queryParams: { view: 'studio' } })
+  window.openDesignStudioWindow()
   expect(BrowserWindow.prototype.loadURL).toHaveBeenLastCalledWith('http://localhost:3000/?#')
   expect(BrowserWindow.prototype.webContents.send).toHaveBeenCalledWith('query-params', { view: 'studio' })
 })

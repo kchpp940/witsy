@@ -52,7 +52,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      window.openMainWindow({ queryParams: { view: 'settings' } })
+      window.openSettingsWindow()
       sendJson(res, { success: true, action: 'settings' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -63,7 +63,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      window.openMainWindow({ queryParams: { view: 'studio' } })
+      window.openDesignStudioWindow()
       sendJson(res, { success: true, action: 'studio' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -74,7 +74,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      window.openMainWindow({ queryParams: { view: 'agents' } })
+      window.openAgentForgeWindow()
       sendJson(res, { success: true, action: 'forge' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -85,7 +85,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      window.openMainWindow({ queryParams: { view: 'voice-mode' } })
+      window.openRealtimeChatWindow()
       sendJson(res, { success: true, action: 'realtime' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)

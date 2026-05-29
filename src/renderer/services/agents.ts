@@ -1,11 +1,12 @@
 
 import { store } from './store'
 
-export const loadAgents = (): void => {
+export const loadAgents = (workspaceId: string): void => {
   try {
-    store.agents = window.api.agents.list(store.config.workspaceId)
+    store.agents = window.api.agents.list(workspaceId)
   } catch (error) {
     console.log('Error loading agents data', error)
+    store.agents = []
   }
 }
 

@@ -24,6 +24,16 @@ export function useDocReposMenu(options: UseDocReposMenuOptions) {
   // Use provided selection or internal
   const currentSelection = computed(() => selectedDocRepos?.value ?? internalSelection.value)
 
+  const onWorkspaceSwitched = () => {
+    // Clear all selection state
+    internalSelection.value = []
+    if (selectedDocRepos) {
+      selectedDocRepos.value = []
+    }
+    // Reload doc repos
+    loadDocRepos()
+  }
+
   // Load document repositories
   const loadDocRepos = () => {
     try {
@@ -38,6 +48,7 @@ export function useDocReposMenu(options: UseDocReposMenuOptions) {
   onMounted(() => {
     loadDocRepos()
     onIpcEvent('docrepo-modified', loadDocRepos)
+    store.addListener('workspaceSwitched', onWorkspaceSwitched)
   })
 
   // Toggle selection for multi-select mode

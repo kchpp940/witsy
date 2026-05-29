@@ -487,6 +487,9 @@ onMounted(() => {
     instructions.value = matchInstructions(props.chat?.instructions)
   }, { immediate: true })
 
+  // clear selections on workspace switch
+  store.addListener('workspaceSwitched', onWorkspaceSwitched)
+
 })
 
 const onShortcutDown = (ev: KeyboardEvent) => {
@@ -588,6 +591,14 @@ const loadDocRepos = () => {
   if (props.enableDocRepo) {
     docRepos.value = window.api.docrepo.list(store.config.workspaceId)
   }
+}
+
+const onWorkspaceSwitched = () => {
+  // Clear all workspace-scoped selections
+  docrepos.value = []
+  expert.value = null
+  skill.value = null
+  loadDocRepos()
 }
 
 

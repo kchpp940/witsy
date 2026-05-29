@@ -18,8 +18,11 @@ export const newCommand = (): Command => {
   }
 }
 
-export const loadCommands = (): void => {
+export const loadCommands = (workspaceId: string): void => {
   try {
+    // Commands are currently global (not workspace-scoped)
+    // Parameter kept for API consistency with other load functions
+    void workspaceId
     store.commands = window.api.commands.load()
   } catch (error) {
     console.log('Error loading commands data', error)

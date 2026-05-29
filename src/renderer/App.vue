@@ -55,9 +55,6 @@ const queryParams = computed(() => {
   for (const [key, value] of params) {
     queryParams[key] = decodeURIComponent(value);
   }
-  if (!queryParams.view) {
-    queryParams.view = 'chat';
-  }
   return queryParams;
 })
 

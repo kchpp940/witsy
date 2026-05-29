@@ -68,31 +68,42 @@ export const store: Store = reactive({
 
   activateWorkspace: async (workspaceId: string): Promise<void> => {
 
-    // update settings
+    // Clear all workspace-scoped data FIRST to prevent cross-workspace contamination
+    store.workspace = {} as Workspace
+    store.history = { version: undefined, folders: [], chats: [], quickPrompts: [] }
+    store.experts = []
+    store.expertCategories = []
+    store.agents = []
+    store.commands = []
+    store.rootFolder = { id: 'root', name: 'Unsorted', chats: null } as Folder
+
+    // Update settings with new workspaceId
     store.config.workspaceId = workspaceId
     store.saveSettings()
 
-    // reload data for the new workspace
-    store.loadWorkspace()
-    store.loadHistory()
-    store.loadExperts()
-    store.loadAgents()
+    // Reload data for the new workspace with explicit workspaceId parameter
+    store.loadWorkspace(workspaceId)
+    store.loadHistory(workspaceId)
+    store.loadExperts(workspaceId)
+    store.loadAgents(workspaceId)
+    store.loadCommands(workspaceId)
 
-    // notify listeners
+    // Notify listeners after data is fully loaded
     for (const listener of store.listeners['workspaceSwitched'] || []) {
       listener()
     }
   },
 
-  loadWorkspace: (): void => {
-    loadWorkspace()
+  loadWorkspace: (workspaceId?: string): void => {
+    const id = workspaceId ?? store.config.workspaceId
+    loadWorkspace(id)
   },
 
   loadSettings: (): void => {
 
     // load settings
     loadSettings()
-    loadWorkspace()
+    loadWorkspace(store.config.workspaceId)
 
     // we need to check the model list versions
     const llmManager = LlmFactory.manager(store.config) as LlmManager
@@ -102,30 +113,34 @@ export const store: Store = reactive({
     if (!settingsListenerRegistered) {
       settingsListenerRegistered = true
       window.api._on('file-modified', (file) => {
+        // Always use the latest workspaceId from store.config
+        const currentWorkspaceId = store.config.workspaceId
         if (file === 'settings') {
           loadSettings()
         } else if (file === 'commands') {
-          loadCommands()
+          loadCommands(currentWorkspaceId)
         } else if (file === 'experts') {
-          void store.loadExperts()
+          void store.loadExperts(currentWorkspaceId)
         } else if (file === 'agents') {
-          loadAgents()
+          loadAgents(currentWorkspaceId)
         }
       })
     }
 
   },
 
-  loadHistory: (): void => {
+  loadHistory: (workspaceId?: string): void => {
+    const id = workspaceId ?? store.config.workspaceId
 
     // load history
-    loadHistory()
+    loadHistory(id)
 
     // subscribe to file changes (only once)
     if (!historyListenerRegistered) {
       historyListenerRegistered = true
       window.api._on('file-modified', (file) => {
         if (file === 'history') {
+          // Always use the latest workspaceId from store.config
           mergeHistory(window.api.history.load(store.config.workspaceId))
         }
       })
@@ -133,17 +148,20 @@ export const store: Store = reactive({
 
   },
 
-  loadCommands: (): void => {
-    loadCommands()
+  loadCommands: (workspaceId?: string): void => {
+    const id = workspaceId ?? store.config.workspaceId
+    loadCommands(id)
   },
 
-  loadExperts: async (): Promise<void> => {
-    store.experts = window.api.experts.load(store.config.workspaceId)
-    store.expertCategories = window.api.experts.loadCategories(store.config.workspaceId)
+  loadExperts: async (workspaceId?: string): Promise<void> => {
+    const id = workspaceId ?? store.config.workspaceId
+    store.experts = window.api.experts.load(id)
+    store.expertCategories = window.api.experts.loadCategories(id)
   },
 
-  loadAgents: (): void => {
-    loadAgents()
+  loadAgents: (workspaceId?: string): void => {
+    const id = workspaceId ?? store.config.workspaceId
+    loadAgents(id)
   },
 
   load: async (): Promise<void> => {
@@ -308,20 +326,20 @@ const loadSettings = (): void => {
 
 }
 
-const loadWorkspace = (): void => {
-  const loaded = window.api.workspace.load(store.config.workspaceId)
+const loadWorkspace = (workspaceId: string): void => {
+  const loaded = window.api.workspace.load(workspaceId)
   if (loaded) {
     store.workspace = loaded
   } else {
     // Initialize default workspace if none exists
     store.workspace = {
-      uuid: store.config.workspaceId,
+      uuid: workspaceId,
       name: 'Default Workspace'
     }
   }
 }
 
-const loadHistory = (): void => {
+const loadHistory = (workspaceId: string): void => {
 
   try {
 
@@ -329,7 +347,7 @@ const loadHistory = (): void => {
     store.history = { version: undefined, folders: [], chats: [], quickPrompts: [], /*padPrompts: []*/ }
 
     // load and check version
-    const history = window.api.history.load(store.config.workspaceId)
+    const history = window.api.history.load(workspaceId)
     if (history.version > kHistoryVersion) {
       store.history.version = history.version
       return

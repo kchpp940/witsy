@@ -143,6 +143,13 @@ onMounted(async () => {
     }
   })
 
+  // reload on workspace switch
+  store.addListener('workspaceSwitched', () => {
+    for (const setting of settings) {
+      setting.value?.load()
+    }
+  })
+
   // tabs
   installTabs(tabs.value)
   showActiveTab(tabs.value)

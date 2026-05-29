@@ -1,5 +1,5 @@
 import { WebApp } from 'types/workspace'
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { store } from '@services/store'
 
 export default function useWebappManager() {
@@ -68,12 +68,23 @@ export default function useWebappManager() {
     }, 60000) // Check every minute
   }
 
+  const clearLoadedWebapps = () => {
+    loadedWebapps.value = []
+  }
+
   const cleanup = () => {
     if (evictionInterval) {
       clearInterval(evictionInterval)
       evictionInterval = null
     }
+    store.removeListener('workspaceSwitched', clearLoadedWebapps)
   }
+
+  store.addListener('workspaceSwitched', clearLoadedWebapps)
+
+  onBeforeUnmount(() => {
+    cleanup()
+  })
 
   return {
     loadedWebapps,
@@ -81,6 +92,7 @@ export default function useWebappManager() {
     updateLastUsed,
     onNavigate,
     setupEviction,
-    cleanup
+    cleanup,
+    clearLoadedWebapps
   }
 }

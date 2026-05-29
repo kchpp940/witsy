@@ -255,6 +255,9 @@ onMounted(() => {
   onIpcEvent('delete-chat', onDeleteChatIpc)
   onIpcEvent('computer-stop', onStopGeneration)
 
+  // Clear all sessions and start fresh on workspace switch
+  store.addListener('workspaceSwitched', onWorkspaceSwitched)
+
   // intercept links
   onDomEvent(document, 'click', onLinkClick)
 
@@ -290,6 +293,20 @@ onMounted(() => {
   }, { immediate: true })
 
 })
+
+const onWorkspaceSwitched = () => {
+  // Abort all running sessions and clear references to old workspace data
+  for (const chatId in sessions.value) {
+    const session = sessions.value[chatId]
+    session.abortController?.abort()
+  }
+  sessions.value = {}
+  activeSessionId.value = null
+  agent.value = null
+
+  // Start a fresh chat for the new workspace
+  onNewChat()
+}
 
 const onNewChat = async (payload?: any) => {
   const { prompt, attachments, submit } = payload || {}

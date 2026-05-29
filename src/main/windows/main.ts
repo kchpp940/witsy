@@ -1,6 +1,6 @@
 
 import { app, BrowserWindow, clipboard, ContextMenuParams, Menu, MenuItem, Notification } from 'electron';
-import { anyDict, MainWindowMode } from 'types/index';
+import { MainWindowMode } from 'types/index';
 import { CreateWindowOpts } from 'types/window';
 import { loadSettings, saveSettings } from '../config';
 import { useI18n } from '../i18n';
@@ -13,7 +13,6 @@ let firstOpen = true;
 let contextMenuContext: string | null = null;
 let mainWindowMode: MainWindowMode = 'none';
 export let mainWindow: BrowserWindow = null;
-let pendingQueryParams: anyDict = null;
 
 export const getMainWindowMode = (): MainWindowMode => mainWindowMode
 
@@ -61,12 +60,6 @@ export const prepareMainWindow = (opts: CreateWindowOpts = {}): void => {
   // notify
   mainWindow.webContents.once('did-finish-load', () => {
     emitIpcEvent(mainWindow, 'window-opened');
-    
-    // Send any pending query params after window is fully loaded
-    if (pendingQueryParams) {
-      emitIpcEvent(mainWindow, 'query-params', pendingQueryParams);
-      pendingQueryParams = null;
-    }
   });
 
   mainWindow.webContents.on('context-menu', (event, params: ContextMenuParams) => {
@@ -197,32 +190,16 @@ export const prepareMainWindow = (opts: CreateWindowOpts = {}): void => {
 
 export const openMainWindow = (opts: CreateWindowOpts = {}): void => {
 
-  // normalize: queryParams.view MUST always exist, default to 'chat'
+  // default to chat
   if (!opts.queryParams) {
-    opts.queryParams = { view: 'chat' };
-  } else if (!opts.queryParams.view) {
-    opts.queryParams.view = 'chat';
+    opts.queryParams = {};
   }
 
   // if we don't have a window, create one
   if (!mainWindow || mainWindow.isDestroyed()) {
-    pendingQueryParams = opts.queryParams;
     prepareMainWindow(opts);
   } else {
-    // Check if window is ready to receive IPC events
-    if (mainWindow.webContents.isLoading()) {
-      // Window still loading, save params for later
-      pendingQueryParams = opts.queryParams;
-      mainWindow.webContents.once('did-finish-load', () => {
-        if (pendingQueryParams) {
-          emitIpcEvent(mainWindow, 'query-params', pendingQueryParams);
-          pendingQueryParams = null;
-        }
-      });
-    } else {
-      // Window ready, send immediately
-      emitIpcEvent(mainWindow, 'query-params', opts.queryParams);
-    }
+    emitIpcEvent(mainWindow, 'query-params', opts.queryParams);
   }
 
   // restore

@@ -231,12 +231,12 @@ export interface Store {
   saveHistory(): void
   saveSettings(): void
   load(): void
-  loadWorkspace(): void
+  loadWorkspace(workspaceId?: string): void
   loadSettings(): void
-  loadCommands(): void
-  loadExperts(): void
-  loadAgents(): void
-  loadHistory(): void
+  loadCommands(workspaceId?: string): void
+  loadExperts(workspaceId?: string): void
+  loadAgents(workspaceId?: string): void
+  loadHistory(workspaceId?: string): void
   initChatWithDefaults(chat: Chat): void
   addChat(chat: Chat, folderId?: string): void
   removeChat(chat: Chat): void
@@ -373,7 +373,6 @@ declare global {
         hideWindowButtons(): void
         showWindowButtons(): void
         moveWindow(deltaX: number, deltaY: number): void
-        openView(queryParams: anyDict): void
       }
       debug: {
         isDebug: boolean

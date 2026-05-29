@@ -103,10 +103,6 @@ export const installIpc = (
     window.moveMainWindowBy(deltaX, deltaY);
   });
 
-  ipcMain.on(IPC.MAIN_WINDOW.OPEN, (_, queryParams) => {
-    window.openMainWindow({ queryParams });
-  });
-
   ipcMain.on(IPC.APP.GET_VERSION, (event) => {
     event.returnValue = app.getVersion();
   });
@@ -309,6 +305,10 @@ export const installIpc = (
     event.returnValue = chat || null;
   });
 
+  ipcMain.on(IPC.AGENTS.OPEN_FORGE,  () => {
+    //window.openAgentForgeWindow();
+  });
+
   ipcMain.on(IPC.AGENTS.LIST, (event, workspaceId) => {
     event.returnValue = JSON.stringify(agents.listAgents(app, workspaceId));
   });
@@ -389,6 +389,10 @@ export const installIpc = (
 
   ipcMain.handle(IPC.CLI.INSTALL, async () => {
     return await cliInstaller.retryInstallCLI();
+  });
+
+  ipcMain.on(IPC.SETTINGS.OPEN, (event, payload) => {
+    window.openSettingsWindow(payload);
   });
 
   ipcMain.on(IPC.APP.RUN_AT_LOGIN_GET, (event) => {
@@ -566,6 +570,10 @@ export const installIpc = (
     event.returnValue = await Automation.automate(text, sourceApp, AutomationAction.REPLACE);
   })
 
+  ipcMain.on(IPC.CHAT.OPEN, async (_, chatId) => {
+    await window.openMainWindow({ queryParams: { view: 'chat', chatId: chatId } });
+  })
+
   ipcMain.on(IPC.ANYWHERE.PROMPT, async () => {
     await PromptAnywhere.open();
   });
@@ -595,6 +603,10 @@ export const installIpc = (
     // Convert ArrayBuffer to Buffer
     const buffer = Buffer.from(audioData);
     return await sttApple.transcribeWithAppleCLI(buffer, options);
+  });
+
+  ipcMain.on(IPC.DOCREPO.OPEN, (_, create?: boolean) => {
+    window.openMainWindow({ queryParams: { view: 'docrepos', create: create } });
   });
 
   ipcMain.on(IPC.DOCREPO.LIST, (event, workspaceId: string) => {
@@ -843,6 +855,21 @@ export const installIpc = (
     event.returnValue = uuid;
   });
 
+  ipcMain.on(IPC.SCRATCHPAD.OPEN, async (_, { uuid }) => {
+    // Switch main window to scratchpad mode instead of opening new window
+    if (window.mainWindow) {
+      window.mainWindow.show();
+      window.mainWindow.focus();
+
+      const params: any = {
+        view: 'scratchpad',
+        scratchpadId: uuid
+      };
+
+      window.emitIpcEvent(window.mainWindow, 'query-params', params);
+    }
+  });
+
   ipcMain.on(IPC.SCRATCHPAD.LIST, (event, workspaceId) => {
     event.returnValue = scratchpadManager.listScratchpads(app, workspaceId);
   });
@@ -1043,6 +1070,14 @@ export const installIpc = (
   }) => {
     const result: SkillSaveResult = skills.updateSkill(app, payload.workspaceId, payload.skillId, payload.payload)
     event.returnValue = result
+  })
+
+  ipcMain.on(IPC.STUDIO.START, () => {
+    window.openDesignStudioWindow();
+  })
+
+  ipcMain.on(IPC.VOICE_MODE.START, () => {
+    window.openRealtimeChatWindow();
   })
 
   // YouTube transcript handler

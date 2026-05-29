@@ -181,7 +181,7 @@ describe('HTTP Triggers', () => {
     expect(mockRes.end).toHaveBeenCalled()
   })
 
-  test('settings endpoint should open main window with settings view', async () => {
+  test('settings endpoint should open settings window', async () => {
     installHttpTriggers(httpServer, mockApp)
 
     const handler = mockRegister.mock.calls.find(
@@ -196,11 +196,11 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/settings'))
 
-    expect(window.openMainWindow).toHaveBeenCalledWith({ queryParams: { view: 'settings' } })
+    expect(window.openSettingsWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'settings' }))
   })
 
-  test('studio endpoint should open main window with studio view', async () => {
+  test('studio endpoint should open design studio window', async () => {
     installHttpTriggers(httpServer, mockApp)
 
     const handler = mockRegister.mock.calls.find(
@@ -215,11 +215,11 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/studio'))
 
-    expect(window.openMainWindow).toHaveBeenCalledWith({ queryParams: { view: 'studio' } })
+    expect(window.openDesignStudioWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'studio' }))
   })
 
-  test('forge endpoint should open main window with agents view', async () => {
+  test('forge endpoint should open agent forge window', async () => {
     installHttpTriggers(httpServer, mockApp)
 
     const handler = mockRegister.mock.calls.find(
@@ -234,11 +234,11 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/forge'))
 
-    expect(window.openMainWindow).toHaveBeenCalledWith({ queryParams: { view: 'agents' } })
+    expect(window.openAgentForgeWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'forge' }))
   })
 
-  test('realtime endpoint should open main window with voice-mode view', async () => {
+  test('realtime endpoint should open realtime chat window', async () => {
     installHttpTriggers(httpServer, mockApp)
 
     const handler = mockRegister.mock.calls.find(
@@ -253,7 +253,7 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/realtime'))
 
-    expect(window.openMainWindow).toHaveBeenCalledWith({ queryParams: { view: 'voice-mode' } })
+    expect(window.openRealtimeChatWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'realtime' }))
   })
 
