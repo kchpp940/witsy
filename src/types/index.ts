@@ -6,8 +6,8 @@ import { Configuration } from './config'
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './file'
 import { ListDirectoryResponse } from './filesystem'
 import { ToolSelection } from './llm'
-import { McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
-import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, ImportBatch, SourceType } from './rag'
+import { McpHealthStatus, McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
+import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './rag'
 import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from './skills'
 import { Workspace, WorkspaceHeader } from './workspace'
 import { A2APromptOpts, Agent, AgentRun, RunningAgentRuns } from './agents'
@@ -508,11 +508,6 @@ declare global {
         query(id: string, text: string): Promise<DocRepoQueryResponseItem[]>
         getCurrentQueueItem(): Promise<DocumentQueueItem|null>
         scanForUpdates(baseId: string, forceWebRescan?: boolean): Promise<void>
-        getBatches(baseId: string): Promise<ImportBatch[]>
-        getBatch(batchId: string): Promise<ImportBatch|undefined>
-        retryBatch(batchId: string): Promise<void>
-        retryFile(baseId: string, batchId: string, fileUuid: string): Promise<void>
-        removeBatch(baseId: string, batchId: string): Promise<void>
       },
       readaloud: {
         closePalette(sourceApp: Application): void
@@ -562,6 +557,9 @@ declare global {
         detectOAuth(type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any>
         startOAuthFlow(type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string>
         completeOAuthFlow(serverUuid: string, authCode: string): Promise<boolean>
+        getHealthStatus(): McpHealthStatus
+        clearServerFailures(uuid: string): Promise<void>
+        clearToolChanges(uuid: string): Promise<void>
       }
       scratchpad: {
         create(workspaceId: string, text: string): string

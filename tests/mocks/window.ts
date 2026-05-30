@@ -477,11 +477,6 @@ const useWindowMock = (opts?: WindowMockOpts) => {
       isSourceSupported: vi.fn((type: string, origin: string) => origin.startsWith('file')),
       cancelTask: vi.fn(),
       scanForUpdates: vi.fn(),
-      getBatches: vi.fn(async () => []),
-      getBatch: vi.fn(async () => undefined),
-      retryBatch: vi.fn(),
-      retryFile: vi.fn(),
-      removeBatch: vi.fn(),
     },
     scratchpad: {
       open: vi.fn(),

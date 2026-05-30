@@ -9,7 +9,19 @@ import { exec } from 'child_process'
 import { app, App } from 'electron'
 import { PluginParameter, PluginTool } from 'multi-llm-ts'
 import { anyDict } from 'types/index'
-import { McpClient, McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from 'types/mcp'
+import {
+  McpClient,
+  McpHealthStatus,
+  McpInstallStatus,
+  McpOAuthStatus,
+  McpServer,
+  McpServerHealth,
+  McpServerWithTools,
+  McpStatus,
+  McpTool,
+  McpToolCallFailure,
+  McpToolChange
+} from 'types/mcp'
 import { loadSettings, saveSettings, settingsFilePath } from './config'
 import { useI18n } from './i18n'
 import McpOAuthManager from './mcp_auth'
@@ -47,6 +59,8 @@ type ToolsCacheEntry = {
 export default class Mcp {
 
   private readonly CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes
+  private readonly MAX_FAILURES_PER_SERVER = 20
+  private readonly MAX_TOOL_CHANGES = 10
 
   app: App
   monitor: Monitor|null
@@ -55,6 +69,7 @@ export default class Mcp {
   logs: { [key: string]: string[] }
   oauthManager: McpOAuthManager
   toolsCache: Map<string, ToolsCacheEntry>
+  health: Record<string, McpServerHealth>
 
   constructor(app: App) {
     this.app = app
@@ -64,6 +79,147 @@ export default class Mcp {
     this.logs = {}
     this.oauthManager = new McpOAuthManager(app)
     this.toolsCache = new Map()
+    this.health = {}
+  }
+
+  private initServerHealth = (serverUuid: string): void => {
+    if (!this.health[serverUuid]) {
+      this.health[serverUuid] = {
+        serverUuid,
+        connectionStatus: 'disconnected',
+        oauthStatus: 'unknown',
+        lastConnected: null,
+        lastDisconnected: null,
+        toolChanges: [],
+        recentFailures: [],
+        toolCount: 0,
+        previousToolNames: []
+      }
+    }
+  }
+
+  private updateConnectionStatus = (serverUuid: string, status: McpServerHealth['connectionStatus']): void => {
+    this.initServerHealth(serverUuid)
+    const now = Date.now()
+
+    if (status === 'connected') {
+      this.health[serverUuid].lastConnected = now
+    } else if (status === 'disconnected' || status === 'error') {
+      this.health[serverUuid].lastDisconnected = now
+    }
+
+    this.health[serverUuid].connectionStatus = status
+    this.emitHealthUpdate()
+  }
+
+  private updateOAuthStatus = (serverUuid: string, status: McpOAuthStatus): void => {
+    this.initServerHealth(serverUuid)
+    this.health[serverUuid].oauthStatus = status
+    this.emitHealthUpdate()
+  }
+
+  private detectToolChanges = (serverUuid: string, newTools: string[]): void => {
+    this.initServerHealth(serverUuid)
+    const previousTools = this.health[serverUuid].previousToolNames
+    const changes: McpToolChange[] = []
+    const now = Date.now()
+
+    const newToolsSet = new Set(newTools)
+    const previousToolsSet = new Set(previousTools)
+
+    for (const tool of newTools) {
+      if (!previousToolsSet.has(tool)) {
+        changes.push({ type: 'added', toolName: tool, toolFunction: tool, timestamp: now })
+      }
+    }
+
+    for (const tool of previousTools) {
+      if (!newToolsSet.has(tool)) {
+        changes.push({ type: 'removed', toolName: tool, toolFunction: tool, timestamp: now })
+      }
+    }
+
+    if (changes.length > 0) {
+      this.health[serverUuid].toolChanges = [
+        ...changes,
+        ...this.health[serverUuid].toolChanges
+      ].slice(0, this.MAX_TOOL_CHANGES)
+    }
+
+    this.health[serverUuid].previousToolNames = newTools
+    this.health[serverUuid].toolCount = newTools.length
+
+    if (changes.length > 0) {
+      this.emitHealthUpdate()
+    }
+  }
+
+  recordToolCallFailure = (serverUuid: string, toolName: string, originalToolName: string, error: string, parameters?: Record<string, any>): void => {
+    this.initServerHealth(serverUuid)
+    const failure: McpToolCallFailure = {
+      id: crypto.randomUUID(),
+      toolName,
+      originalToolName,
+      error,
+      timestamp: Date.now(),
+      parameters
+    }
+
+    this.health[serverUuid].recentFailures = [
+      failure,
+      ...this.health[serverUuid].recentFailures
+    ].slice(0, this.MAX_FAILURES_PER_SERVER)
+
+    this.emitHealthUpdate()
+  }
+
+  clearServerFailures = (serverUuid: string): void => {
+    if (this.health[serverUuid]) {
+      this.health[serverUuid].recentFailures = []
+      this.emitHealthUpdate()
+    }
+  }
+
+  clearToolChanges = (serverUuid: string): void => {
+    if (this.health[serverUuid]) {
+      this.health[serverUuid].toolChanges = []
+      this.emitHealthUpdate()
+    }
+  }
+
+  getHealthStatus = (): McpHealthStatus => {
+    const servers = this.getServers()
+    for (const server of servers) {
+      if (server.uuid && !this.health[server.uuid]) {
+        this.initServerHealth(server.uuid)
+      }
+    }
+
+    return {
+      servers: { ...this.health },
+      lastUpdated: Date.now()
+    }
+  }
+
+  private emitHealthUpdate = (): void => {
+    emitIpcEventToAll('mcp-health-updated', this.getHealthStatus())
+  }
+
+  private checkOAuthTokenStatus = (server: McpServer): McpOAuthStatus => {
+    if (!server.oauth) {
+      return 'unknown'
+    }
+
+    if (!server.oauth.tokens) {
+      return 'unauthorized'
+    }
+
+    const tokens = server.oauth.tokens as any
+    if (tokens.expiresAt && tokens.expiresAt < Date.now()) {
+      return 'expired'
+    }
+
+    return 'authorized'
   }
 
   private getCachedTools = async (client: McpClient): Promise<McpSdkTools> => {
@@ -600,9 +756,13 @@ export default class Mcp {
 
     // enabled
     if (server.state !== 'enabled') {
+      this.updateConnectionStatus(server.uuid, 'disconnected')
       return false
     }
     
+    this.updateConnectionStatus(server.uuid, 'connecting')
+    this.updateOAuthStatus(server.uuid, this.checkOAuthTokenStatus(server))
+
     // now connect
     let client: Client = null
     if (server.type === 'stdio') {
@@ -619,6 +779,7 @@ export default class Mcp {
         tools: null,
         timestamp: 0,
       })
+      this.updateConnectionStatus(server.uuid, 'error')
       emitIpcEventToAll('mcp-servers-updated')
       return false
     }
@@ -652,12 +813,20 @@ export default class Mcp {
     // build final tool names using mappings
     const finalToolNames = toolNames.map((name: string) => this.getMappedToolName(server, name))
 
+    // detect tool changes
+    this.detectToolChanges(server.uuid, finalToolNames)
+
     // store
     this.clients.push({
       client,
       server,
       tools: finalToolNames
     })
+
+    // update health status
+    this.updateConnectionStatus(server.uuid, 'connected')
+    this.updateOAuthStatus(server.uuid, this.checkOAuthTokenStatus(server))
+    emitIpcEventToAll('mcp-servers-updated')
 
     // done
     return true
@@ -935,6 +1104,7 @@ export default class Mcp {
   private disconnect = (client: McpClient): void => {
     client.client.close()
     this.clients = this.clients.filter(c => c !== client)
+    this.updateConnectionStatus(client.server.uuid, 'disconnected')
   }
 
   getServerTools = async (uuid: string): Promise<McpTool[]> => {
@@ -982,7 +1152,9 @@ export default class Mcp {
 
     const client = this.clients.find(client => client.tools.includes(name))
     if (!client) {
-      throw new Error(`Tool ${name} not found`)
+      const error = new Error(`Tool ${name} not found`)
+      this.recordToolCallFailure('unknown', name, name, error.message, args)
+      throw error
     }
 
     // resolve mapped name back to original for the MCP call
@@ -990,10 +1162,16 @@ export default class Mcp {
     console.log(`[mcp] Calling MCP tool`, tool, args)
 
     const timeout = client.server.timeout ? client.server.timeout * 1000 : undefined
-    return await client.client.callTool({
-      name: tool,
-      arguments: args
-    }, CompatibilityCallToolResultSchema, { signal: abortSignal, ...(timeout ? { timeout } : {}) })
+
+    try {
+      return await client.client.callTool({
+        name: tool,
+        arguments: args
+      }, CompatibilityCallToolResultSchema, { signal: abortSignal, ...(timeout ? { timeout } : {}) })
+    } catch (error) {
+      this.recordToolCallFailure(client.server.uuid, name, tool, error.message, args)
+      throw error
+    }
 
   }
 

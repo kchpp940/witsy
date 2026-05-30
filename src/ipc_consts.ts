@@ -127,12 +127,7 @@ export const DOCREPO = {
   IS_EMBEDDING_AVAILABLE: 'docrepo-is-embedding-available',
   GET_CURRENT_QUEUE_ITEM: 'docrepo-get-current-queue-item',
   IS_SOURCE_SUPPORTED: 'docrepo-is-source-supported',
-  SCAN_FOR_UPDATES: 'docrepo-scan-for-updates',
-  GET_BATCHES: 'docrepo-get-batches',
-  GET_BATCH: 'docrepo-get-batch',
-  RETRY_BATCH: 'docrepo-retry-batch',
-  RETRY_FILE: 'docrepo-retry-file',
-  REMOVE_BATCH: 'docrepo-remove-batch'
+  SCAN_FOR_UPDATES: 'docrepo-scan-for-updates'
 } as const;
 
 export const AUTOMATION = {
@@ -215,6 +210,9 @@ export const MCP = {
   DETECT_OAUTH: 'mcp-detect-oauth',
   START_OAUTH_FLOW: 'mcp-start-oauth-flow',
   COMPLETE_OAUTH_FLOW: 'mcp-complete-oauth-flow',
+  GET_HEALTH_STATUS: 'mcp-get-health-status',
+  CLEAR_SERVER_FAILURES: 'mcp-clear-server-failures',
+  CLEAR_TOOL_CHANGES: 'mcp-clear-tool-changes',
 } as const;
 
 export const SCRATCHPAD = {
@@ -366,14 +364,13 @@ export type IpcSignal =
   | 'docrepo-add-document-error'  // Document add failed
   | 'docrepo-del-document-done'   // Document deleted
   | 'docrepo-del-document-error'  // Document delete failed
-  | 'docrepo-batch-update'        // Import batch status update
-  | 'docrepo-file-indexing-start' // File indexing started with chunk count
   // Workspaces & agents
   | 'workspaces-updated'          // Workspaces list changed
   | 'agents-updated'              // Agents list changed
   | 'agent-run-update'            // Agent run status update
   // MCP
   | 'mcp-servers-updated'         // MCP servers list changed
+  | 'mcp-health-updated'          // MCP health status updated
   // Ollama
   | 'ollama-download-progress'    // Ollama model download progress
   | 'ollama-download-complete'    // Ollama model download complete

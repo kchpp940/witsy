@@ -2,6 +2,7 @@ import { ToolSelection } from 'types/llm'
 import { McpServerWithTools, McpTool } from 'types/mcp'
 import { availablePlugins, pluginToolName, pluginTools } from '@services/plugins/plugins'
 import { store } from '@services/store'
+import { mcpStore } from '@services/mcpStore'
 
 export type ToolStatus = 'all' | 'some' | 'none'
 
@@ -22,10 +23,8 @@ export const pluginStatus = (toolSelection: ToolSelection, pluginName: string): 
   const { name, multi } = pluginToolName(store.config, pluginName)
 
   if (multi) {
-    // Multi-tool plugin: check if any tools with this prefix are selected
     return toolSelection.some(t => t.startsWith(name)) ? 'all' : 'none'
   } else {
-    // Single-tool plugin: check if the tool name is selected
     return toolSelection.includes(name) ? 'all' : 'none'
   }
 }
@@ -58,14 +57,13 @@ export const allPluginsTools = async (includeMcp: boolean = false): Promise<Tool
 export const initToolSelectionWithAllTools = async (): Promise<ToolSelection> => {
   const tools: ToolSelection = []
   
-  // Get all plugin tools (excluding MCP plugin)
-  const pluginTools = await allPluginsTools(false)
-  tools.push(...pluginTools)
+  const pluginToolsList = await allPluginsTools(false)
+  tools.push(...pluginToolsList)
   
-  // Get all MCP server tools
   try {
-    const serversWithTools = await window.api.mcp.getAllServersWithTools()
-    for (const server of serversWithTools) {
+    mcpStore.init()
+    await mcpStore.loadServersWithTools()
+    for (const server of mcpStore.serversWithTools) {
       for (const tool of server.tools) {
         tools.push(tool.function)
       }

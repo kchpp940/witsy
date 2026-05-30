@@ -35,11 +35,6 @@ export type AddDocumentOptions = {
   skipSizeCheck?: boolean
   callback?: VoidFunction
   abortSignal?: AbortSignal
-  batchId?: string
-  onIndexingStart?: ((chunkCount: number) => void) | ((fileUuid: string, chunkCount: number) => void)
-  onIndexingProgress?: ((indexedChunks: number, totalChunks: number) => void) | ((fileUuid: string, indexedChunks: number, totalChunks: number) => void)
-  onChildFileAdded?: (fileUuid: string, origin: string) => void
-  onDocumentDone?: (fileUuid: string, error?: Error) => void
 }
 
 export type DocumentSource = {
@@ -69,7 +64,6 @@ export type DocumentBase = {
   embeddingModel: string
   workspaceId: string
   documents: DocumentSource[]
-  batches: ImportBatch[]
 }
 
 export type DocRepoQueryResponseItem = {
@@ -94,41 +88,12 @@ export interface DocumentQueueItem {
   fromUserAction: boolean
   opts?: AddDocumentOptions
   taskId?: string
-  batchId?: string
 }
 
 export type DocRepoAddDocResponse = {
   queueItem: DocumentQueueItem
   queueLength: number
   error?: string
-}
-
-export type BatchFileStatus = 'pending' | 'parsing' | 'indexing' | 'done' | 'failed'
-
-export type BatchFileInfo = {
-  uuid: string
-  filename: string
-  origin: string
-  status: BatchFileStatus
-  chunkCount: number
-  indexedChunks?: number
-  error?: string
-}
-
-export type ImportBatch = {
-  id: string
-  baseId: string
-  sourceType: SourceType
-  sourceOrigin: string
-  createdAt: number
-  files: BatchFileInfo[]
-  status: 'pending' | 'processing' | 'done' | 'partial' | 'failed'
-}
-
-export type FileIndexingStartPayload = {
-  fileUuid: string
-  chunkCount: number
-  batchId?: string
 }
 
 export interface DocRepoListener {

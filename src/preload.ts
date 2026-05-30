@@ -13,7 +13,7 @@ import { Configuration } from './types/config';
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './types/file';
 import { ListDirectoryResponse } from './types/filesystem';
 import { McpServer, McpStatus, McpTool } from './types/mcp';
-import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, ImportBatch, SourceType } from './types/rag';
+import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './types/rag';
 import { SkillFileReadResult, SkillInstallResult, SkillSaveResult, Skill, SkillUninstallResult } from './types/skills';
 import { Workspace, WorkspaceHeader } from './types/workspace';
 import { YoutubeVideoInfo } from './main/youtube';
@@ -210,11 +210,6 @@ contextBridge.exposeInMainWorld(
       getCurrentQueueItem(): Promise<DocumentQueueItem|null> { return ipcRenderer.invoke(IPC.DOCREPO.GET_CURRENT_QUEUE_ITEM) },
       isSourceSupported(type: SourceType, origin: string): boolean { return ipcRenderer.sendSync(IPC.DOCREPO.IS_SOURCE_SUPPORTED, { type, origin }) },
       scanForUpdates(baseId: string, forceWebRescan?: boolean): Promise<void> { return ipcRenderer.invoke(IPC.DOCREPO.SCAN_FOR_UPDATES, { baseId, forceWebRescan }) },
-      getBatches(baseId: string): Promise<ImportBatch[]> { return ipcRenderer.invoke(IPC.DOCREPO.GET_BATCHES, { baseId }) },
-      getBatch(batchId: string): Promise<ImportBatch | undefined> { return ipcRenderer.invoke(IPC.DOCREPO.GET_BATCH, { batchId }) },
-      retryBatch(batchId: string): Promise<void> { return ipcRenderer.invoke(IPC.DOCREPO.RETRY_BATCH, { batchId }) },
-      retryFile(baseId: string, batchId: string, fileUuid: string): Promise<void> { return ipcRenderer.invoke(IPC.DOCREPO.RETRY_FILE, { baseId, batchId, fileUuid }) },
-      removeBatch(baseId: string, batchId: string): Promise<void> { return ipcRenderer.invoke(IPC.DOCREPO.REMOVE_BATCH, { baseId, batchId }) },
     },
     readaloud: {
       closePalette: (sourceApp: Application): void => { return ipcRenderer.send(IPC.READALOUD.CLOSE_PALETTE, sourceApp) },
@@ -257,6 +252,9 @@ contextBridge.exposeInMainWorld(
       detectOAuth: (type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.DETECT_OAUTH, { type, url, headers }) },
       startOAuthFlow: (type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string> => { return ipcRenderer.invoke(IPC.MCP.START_OAUTH_FLOW, JSON.stringify({ type, url, clientMetadata, clientCredentials })) },
       completeOAuthFlow: (serverUuid: string, authCode: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.COMPLETE_OAUTH_FLOW, JSON.stringify({ serverUuid, authCode })) },
+      getHealthStatus: (): any => { return ipcRenderer.sendSync(IPC.MCP.GET_HEALTH_STATUS) },
+      clearServerFailures: (uuid: string): Promise<void> => { return ipcRenderer.invoke(IPC.MCP.CLEAR_SERVER_FAILURES, uuid) },
+      clearToolChanges: (uuid: string): Promise<void> => { return ipcRenderer.invoke(IPC.MCP.CLEAR_TOOL_CHANGES, uuid) },
     },
     scratchpad: {
       create: (workspaceId: string, text: string): string => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.CREATE, { workspaceId, text }) },

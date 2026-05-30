@@ -1,10 +1,14 @@
 <template>
-  <div class="tool-container" :class="{ canceled: toolCall.state === 'canceled' }" @click="toggleOpen" @selectstart="onSelectStart" @mouseup="onMouseUp">
+  <div class="tool-container" :class="{ canceled: toolCall.state === 'canceled', 'has-error': hasError }" @click="toggleOpen" @selectstart="onSelectStart" @mouseup="onMouseUp">
     <div class="tool-header">
       <PluginIcon :tool="name" :tool-call="toolCall"/>
       <div class="tool-name">{{ title }}</div>
       <div v-if="!toolCall.done" class="tool-loader">
         <Loader /><Loader /><Loader />
+      </div>
+      <div v-else-if="hasError" class="tool-error-indicator">
+        <AlertCircleIcon />
+        {{ t('message.toolCall.error') }}
       </div>
       <ChevronDownIcon v-else-if="!isOpen" class="tool-unfold"/>
       <ChevronRightIcon v-else class="tool-fold" />
@@ -38,20 +42,33 @@
         </div>
       </div>
     </div>
+    <div v-if="hasError && isOpen && isMcpTool" class="tool-health-link">
+      <ActivityIcon />
+      <span>{{ t('message.toolCall.checkHealthCenter') }}</span>
+      <button class="link-button" @click.stop="goToHealthCenter">
+        {{ t('message.toolCall.openHealthCenter') }}
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 
-import { ChevronDownIcon, ChevronRightIcon } from 'lucide-vue-next'
+import { ActivityIcon, AlertCircleIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-vue-next'
 import { ToolCall } from 'types/index'
 import { computed, onMounted, ref } from 'vue'
 import { t } from '@services/i18n'
+import { mcpStore } from '@services/mcpStore'
 import { kCodeExecutionProxyPluginToolName } from '@services/plugins/code_exec_proxy'
 import { kSearchPluginName } from '@services/plugins/search'
+import useEventBus from '@composables/event_bus'
 import Loader from './Loader.vue'
 import MessageItemSearchToolBlock from './MessageItemSearchToolBlock.vue'
 import PluginIcon from './PluginIcon.vue'
+
+const { emitBusEvent } = useEventBus()
+
+mcpStore.init()
 
 const props = defineProps({
   toolCall: {
@@ -89,6 +106,26 @@ const title = computed(() => {
   const name = window.api.mcp.originalToolName(toolName)
   return t('message.toolCall.call', { name })
 })
+
+const isMcpTool = computed(() => {
+  return props.toolCall.status?.includes('MCP') || mcpStore.servers.some(s => s.toolMappings && Object.values(s.toolMappings).includes(actualToolCall.value.function))
+})
+
+const errorServerUuid = computed(() => {
+  if (!isMcpTool.value) return undefined
+  return mcpStore.findServerByToolName(actualToolCall.value.function)?.uuid
+})
+
+const hasError = computed(() => {
+  if (!props.toolCall.done) return false
+  const result = actualToolCall.value.result
+  if (!result) return false
+  return result.error !== undefined
+})
+
+const goToHealthCenter = () => {
+  emitBusEvent('open-mcp-health', { serverUuid: errorServerUuid.value })
+}
 
 onMounted(() => {
   const opened = JSON.parse(window.sessionStorage.getItem('opened-tools') || '[]')
@@ -216,6 +253,58 @@ const onMouseUp = () => {
     .tool-header .tool-name {
       text-decoration: line-through;
       color: var(--dimmed-text-color);
+    }
+  }
+
+  &.has-error {
+    border-color: var(--color-error);
+
+    .tool-header {
+      .tool-error-indicator {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        color: var(--color-error);
+        font-size: 0.875rem;
+
+        svg {
+          width: 1rem;
+          height: 1rem;
+        }
+      }
+    }
+
+    .tool-health-link {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-top: 1px solid var(--color-error);
+      background: var(--color-error-container);
+      color: var(--color-error);
+      font-size: 0.875rem;
+
+      svg {
+        width: 1rem;
+        height: 1rem;
+      }
+
+      .link-button {
+        margin-left: auto;
+        background: var(--color-error);
+        color: white;
+        border: none;
+        padding: 0.375rem 0.75rem;
+        border-radius: 4px;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: opacity 0.2s ease;
+
+        &:hover {
+          opacity: 0.9;
+        }
+      }
     }
   }
 

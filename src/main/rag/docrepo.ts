@@ -1,11 +1,10 @@
 
 import { App } from 'electron'
-import { SourceType, DocumentQueueItem, DocRepoQueryResponseItem, DocRepoListener, AddDocumentOptions, ImportBatch } from 'types/rag'
+import { SourceType, DocumentQueueItem, DocRepoQueryResponseItem, DocRepoListener, AddDocumentOptions } from 'types/rag'
 import { emitIpcEventToAll } from '../window'
 import { docrepoFilePath } from './utils'
 import DocumentBaseImpl from './docbase'
 import DocumentSourceImpl from './docsource'
-import { createBatch, updateFileStatus, addFileToBatch, resetFailedFiles, findBatch, recalculateBatchStatus } from './importbatch'
 import fs from 'fs'
 import { loadSettings } from '../config'
 import { Configuration } from 'types/config'
@@ -225,7 +224,7 @@ export default class DocumentRepository {
 
   }
 
-  async addDocumentSource(baseId: string, type: SourceType, origin: string, fromUserAction: boolean, opts?: AddDocumentOptions, retryBatchId?: string): Promise<string> {
+  async addDocumentSource(baseId: string, type: SourceType, origin: string, fromUserAction: boolean, opts?: AddDocumentOptions): Promise<string> {
 
     // connect
     const base = await this.connect(baseId)
@@ -242,17 +241,8 @@ export default class DocumentRepository {
     const abortController = new AbortController()
     this.activeProcessingTasks.set(taskId, abortController)
 
-    // create batch for user-initiated file/folder imports, or use existing for retry
-    let batchId: string | undefined = retryBatchId
-    if (!batchId && fromUserAction && (type === 'file' || type === 'folder')) {
-      const batchEntries = type === 'file' ? [{ uuid: document.uuid, origin }] : []
-      const batch = createBatch(base.batches, baseId, type, origin, batchEntries)
-      batchId = batch.id
-      this.save()
-    }
-
     // add to queue
-    this.queue.push({ uuid: document.uuid, baseId, type, origin, opts, operation: 'add', fromUserAction, taskId, batchId })
+    this.queue.push({ uuid: document.uuid, baseId, type, origin, opts, operation: 'add', fromUserAction, taskId })
 
     // process
     this.processQueue()
@@ -262,7 +252,7 @@ export default class DocumentRepository {
 
   }
 
-  async addChildDocumentSource(baseId: string, parentDocId: string, type: SourceType, origin: string, fromUserAction: boolean, parentBatchId?: string): Promise<string> {
+  async addChildDocumentSource(baseId: string, parentDocId: string, type: SourceType, origin: string, fromUserAction: boolean): Promise<string> {
 
     // connect
     const base = await this.connect(baseId)
@@ -286,14 +276,8 @@ export default class DocumentRepository {
     const abortController = new AbortController()
     this.activeProcessingTasks.set(taskId, abortController)
 
-    // add child to the parent's batch if one exists
-    if (parentBatchId) {
-      addFileToBatch(base.batches, parentBatchId, childDoc.uuid, origin)
-      this.save()
-    }
-
     // add to queue (we still need to process the actual content)
-    this.queue.push({ uuid: childDoc.uuid, baseId, type, origin, parentDocId, operation: 'add', fromUserAction, taskId, batchId: parentBatchId })
+    this.queue.push({ uuid: childDoc.uuid, baseId, type, origin, parentDocId, operation: 'add', fromUserAction, taskId })
 
     // process
     this.processQueue()
@@ -524,82 +508,6 @@ export default class DocumentRepository {
     }
   }
 
-  getBatches(baseId: string): ImportBatch[] {
-    const base = this.contents.find(b => b.uuid === baseId)
-    return base?.batches.slice() || []
-  }
-
-  getBatch(batchId: string): ImportBatch | undefined {
-    for (const base of this.contents) {
-      const batch = findBatch(base.batches, batchId)
-      if (batch) return batch
-    }
-    return undefined
-  }
-
-  async retryFailedFiles(batchId: string): Promise<void> {
-    const batch = this.getBatch(batchId)
-    if (!batch) return
-
-    const failedFiles = batch.files.filter(f => f.status === 'failed')
-    if (failedFiles.length === 0) return
-
-    for (const base of this.contents) {
-      if (base.uuid === batch.baseId) {
-        resetFailedFiles(base.batches, batchId)
-        this.save()
-        break
-      }
-    }
-
-    for (const file of failedFiles) {
-      if (batch.sourceType === 'folder') {
-        const base = this.contents.find(b => b.uuid === batch.baseId)
-        if (!base) continue
-        const parentDoc = base.documents.find(d => d.type === 'folder' && d.origin === batch.sourceOrigin)
-        if (parentDoc) {
-          await this.addChildDocumentSource(batch.baseId, parentDoc.uuid, 'file', file.origin, true, batchId)
-        }
-      } else {
-        await this.addDocumentSource(batch.baseId, 'file', file.origin, true, undefined, batchId)
-      }
-    }
-  }
-
-  async retryFile(baseId: string, batchId: string, fileUuid: string): Promise<void> {
-    const base = this.contents.find(b => b.uuid === baseId)
-    if (!base) return
-
-    const batch = findBatch(base.batches, batchId)
-    if (!batch) return
-
-    const file = batch.files.find(f => f.uuid === fileUuid)
-    if (!file || file.status !== 'failed') return
-
-    file.status = 'pending'
-    file.error = undefined
-    file.indexedChunks = 0
-    recalculateBatchStatus(batch)
-    this.save()
-    emitIpcEventToAll('docrepo-batch-update', batch)
-
-    if (batch.sourceType === 'folder') {
-      const parentDoc = base.documents.find(d => d.type === 'folder' && d.origin === batch.sourceOrigin)
-      if (parentDoc) {
-        await this.addChildDocumentSource(baseId, parentDoc.uuid, 'file', file.origin, true, batchId)
-      }
-    } else {
-      await this.addDocumentSource(baseId, 'file', file.origin, true, undefined, batchId)
-    }
-  }
-
-  removeBatch(baseId: string, batchId: string): void {
-    const base = this.contents.find(b => b.uuid === baseId)
-    if (!base) return
-    base.batches = base.batches.filter(b => b.id !== batchId)
-    this.save()
-  }
-
   async scanForUpdates(callback?: () => void): Promise<void> {
 
     console.log('[rag] Starting offline change detection scan...')
@@ -726,12 +634,6 @@ export default class DocumentRepository {
       // 1st notify
       emitIpcEventToAll('docrepo-process-item-start', queueItem)
 
-      // update batch: file is now parsing (only for items that go through queue, not child documents)
-      if (queueItem.batchId) {
-        updateFileStatus(base.batches, queueItem.uuid, 'parsing')
-        this.save()
-      }
-
       // then process
       switch (queueItem.operation) {
         case 'add':
@@ -744,20 +646,10 @@ export default class DocumentRepository {
           await this.processUpdateOperation(queueItem, base)
           break
       }
-
       return null
     } catch (e) {
       console.error(`Error ${queueItem.operation} document`, e)
       await this.handleOperationError(queueItem, base)
-
-      // onDocumentDone is only called for 'add' operations. For 'update' and 'delete',
-      // we still need to update the batch status if applicable. But 'add' operations
-      // already have onDocumentDone handling this.
-      if (queueItem.batchId && queueItem.operation !== 'add') {
-        updateFileStatus(base.batches, queueItem.uuid, 'failed', undefined, e instanceof Error ? e.message : String(e))
-        this.save()
-      }
-
       return e as Error
     } finally {
       emitIpcEventToAll('docrepo-process-item-done', queueItem)
@@ -768,48 +660,6 @@ export default class DocumentRepository {
     
     // get abort controller for this task
     const abortController = queueItem.taskId ? this.activeProcessingTasks.get(queueItem.taskId) : undefined
-
-    // create onIndexingStart callback for batch tracking (for direct documents)
-    const onIndexingStart = queueItem.batchId ? (chunkCount: number) => {
-      updateFileStatus(base.batches, queueItem.uuid, 'indexing', chunkCount)
-      this.save()
-    } : undefined
-
-    // create onIndexingStart callback for batch tracking (for child documents - wrapped by addChildDocuments)
-    const onIndexingStartWithFileUuid = queueItem.batchId ? (fileUuid: string, chunkCount: number) => {
-      updateFileStatus(base.batches, fileUuid, 'indexing', chunkCount)
-      this.save()
-    } : undefined
-
-    // create onIndexingProgress callback for batch tracking (for direct documents)
-    const onIndexingProgress = queueItem.batchId ? (indexedChunks: number, _totalChunks: number) => {
-      void _totalChunks
-      updateFileStatus(base.batches, queueItem.uuid, 'indexing', undefined, undefined, indexedChunks)
-      this.save()
-    } : undefined
-
-    // create onIndexingProgress callback for batch tracking (for child documents - wrapped by addChildDocuments)
-    const onIndexingProgressWithFileUuid = queueItem.batchId ? (fileUuid: string, indexedChunks: number, _totalChunks: number) => {
-      void _totalChunks
-      updateFileStatus(base.batches, fileUuid, 'indexing', undefined, undefined, indexedChunks)
-      this.save()
-    } : undefined
-
-    // create onChildFileAdded callback for folder batch tracking
-    const onChildFileAdded = queueItem.batchId ? (childUuid: string, origin: string) => {
-      addFileToBatch(base.batches, queueItem.batchId!, childUuid, origin)
-      this.save()
-    } : undefined
-
-    // create onDocumentDone callback for batch tracking (both queue items and child documents
-    const onDocumentDone = queueItem.batchId ? (fileUuid: string, error?: Error) => {
-      if (error) {
-        updateFileStatus(base.batches, fileUuid, 'failed', undefined, error.message)
-      } else {
-        updateFileStatus(base.batches, fileUuid, 'done')
-      }
-      this.save()
-    } : undefined
 
     if (queueItem.parentDocId) {
       // First, find and add the child to the parent's items if not already there
@@ -824,23 +674,13 @@ export default class DocumentRepository {
       await base.processChildDocumentSource(queueItem.uuid, queueItem.type, queueItem.origin, {
         ...queueItem.opts,
         callback: () => this.save(),
-        abortSignal: abortController?.signal,
-        batchId: queueItem.batchId,
-        onIndexingStart: onIndexingStartWithFileUuid,
-        onIndexingProgress: onIndexingProgressWithFileUuid,
-        onChildFileAdded,
-        onDocumentDone,
+        abortSignal: abortController?.signal
       })
     } else {
       await base.addDocumentSource(queueItem.uuid, queueItem.type, queueItem.origin, {
         ...queueItem.opts,
         callback: () => this.save(),
-        abortSignal: abortController?.signal,
-        batchId: queueItem.batchId,
-        onIndexingStart,
-        onIndexingProgress,
-        onChildFileAdded,
-        onDocumentDone,
+        abortSignal: abortController?.signal
       })
     }
   }

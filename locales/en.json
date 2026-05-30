@@ -977,47 +977,6 @@
         "viewContents": "View folder contents"
       }
     },
-    "batch": {
-      "sourceType": {
-        "folder": "Folder",
-        "file": "File"
-      },
-      "status": {
-        "pending": "Pending",
-        "parsing": "Parsing",
-        "indexing": "Indexing",
-        "done": "Done",
-        "failed": "Failed",
-        "processing": "Processing",
-        "partial": "Partial"
-      },
-      "statusLabel": "Status",
-      "chunks": "chunks",
-      "summary": {
-        "startedAt": "Started at",
-        "status": "Status",
-        "progress": "Progress",
-        "failed": "Failed",
-        "filesDone": "files done",
-        "files": "files"
-      },
-      "files": {
-        "title": "Files",
-        "chunks": "{count} chunks"
-      },
-      "actions": {
-        "retryFailed": "Retry Failed",
-        "retryAllFailed": "Retry All Failed",
-        "close": "Close"
-      },
-      "tooltip": {
-        "viewDetails": "Click to view import details",
-        "retryFile": "Retry this file"
-      },
-      "empty": "No import batch data available",
-      "failedShort": "failed",
-      "doneShort": "done"
-    },
     "web": {
       "addUrl": "Add URL",
       "addWebsite": "Add Sitemap",
@@ -2164,6 +2123,34 @@
       "title": "Test {name} MCP Server Tools",
       "tryAgain": "Try Again"
     },
+    "healthCenter": {
+      "title": "MCP Health Center",
+      "allHealthy": "All systems healthy",
+      "hasIssues": "Some issues detected",
+      "serversCount": "No servers|1 server|{count} servers",
+      "totalFailures": "No failures|1 failure|{count} failures",
+      "toolCount": "No tools|1 tool|{count} tools",
+      "lastConnected": "Last connected: {time}",
+      "recentFailures": "No failures|1 failure|{count} failures",
+      "recentFailuresTitle": "Recent Tool Call Failures",
+      "recentChanges": "Recent Tool Changes",
+      "restart": "Restart",
+      "reauthorize": "Reauthorize",
+      "reauthorizing": "Authorizing...",
+      "clearFailures": "Clear Failures",
+      "clear": "Clear",
+      "statusConnected": "Connected",
+      "statusConnecting": "Connecting",
+      "statusDisconnected": "Disconnected",
+      "statusError": "Error",
+      "oauthAuthorized": "Authorized",
+      "oauthExpired": "Expired",
+      "oauthUnauthorized": "Unauthorized",
+      "oauthUnknown": "No OAuth",
+      "justNow": "just now",
+      "minutesAgo": "{count}m ago",
+      "hoursAgo": "{count}h ago"
+    },
     "tooltips": {
       "deleteServer": "Delete server",
       "editServer": "Edit server",
@@ -2262,9 +2249,12 @@
       "show": "Show reasoning"
     },
     "toolCall": {
-      "call": "Tool call: {name}",
+      "call": "Calling {name}",
+      "error": "Error",
       "params": "Parameters",
-      "results": "Results"
+      "results": "Results",
+      "checkHealthCenter": "Check MCP Health Center for details",
+      "openHealthCenter": "Open Health Center"
     },
     "toolGroup": {
       "summary": "1 tool call|{count} tool calls"

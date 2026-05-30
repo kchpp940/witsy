@@ -12,10 +12,11 @@ import { onBeforeUnmount } from 'vue'
  * of the component tree (siblings across screens, global overlays, etc.)
  */
 export type BusSignal =
-  | 'audio-noise-detected'  // Global: Stop audio playback when noise detected (Prompt → *)
-  | 'fullscreen'            // Global: Show media in fullscreen overlay (various → Fullscreen)
-  | 'new-chat'              // Cross-screen: Create new chat (AudioBooth → Chat, Main)
-  | 'set-main-window-mode'  // Cross-screen: Request main view change (AgentPicker, EmptyChat → Main)
+  | 'audio-noise-detected'
+  | 'fullscreen'
+  | 'new-chat'
+  | 'open-mcp-health'
+  | 'set-main-window-mode'
 
 const eventEmitter = mitt()
 

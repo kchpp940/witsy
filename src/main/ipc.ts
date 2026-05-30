@@ -738,31 +738,6 @@ export const installIpc = (
     await docRepo.doScanForUpdates(baseId, forceWebRescan);
   });
 
-  ipcMain.handle(IPC.DOCREPO.GET_BATCHES, async (_, payload) => {
-    const { baseId } = payload;
-    return docRepo.getBatches(baseId);
-  });
-
-  ipcMain.handle(IPC.DOCREPO.GET_BATCH, async (_, payload) => {
-    const { batchId } = payload;
-    return docRepo.getBatch(batchId);
-  });
-
-  ipcMain.handle(IPC.DOCREPO.RETRY_BATCH, async (_, payload) => {
-    const { batchId } = payload;
-    await docRepo.retryFailedFiles(batchId);
-  });
-
-  ipcMain.handle(IPC.DOCREPO.RETRY_FILE, async (_, payload) => {
-    const { baseId, batchId, fileUuid } = payload;
-    await docRepo.retryFile(baseId, batchId, fileUuid);
-  });
-
-  ipcMain.handle(IPC.DOCREPO.REMOVE_BATCH, async (_, payload) => {
-    const { baseId, batchId } = payload;
-    docRepo.removeBatch(baseId, batchId);
-  });
-
   ipcMain.on(IPC.MCP.IS_AVAILABLE, (event) => {
     event.returnValue = mcp !== null;
   });
@@ -863,6 +838,18 @@ export const installIpc = (
   ipcMain.handle(IPC.MCP.COMPLETE_OAUTH_FLOW, async (_, payload): Promise<boolean> => {
     const { serverUuid, authCode } = JSON.parse(payload);
     return mcp ? await mcp.completeOAuthFlow(serverUuid, authCode) : false;
+  });
+
+  ipcMain.on(IPC.MCP.GET_HEALTH_STATUS, (event): void => {
+    event.returnValue = mcp ? mcp.getHealthStatus() : { servers: {}, lastUpdated: Date.now() };
+  });
+
+  ipcMain.handle(IPC.MCP.CLEAR_SERVER_FAILURES, async (_, uuid: string): Promise<void> => {
+    mcp?.clearServerFailures(uuid);
+  });
+
+  ipcMain.handle(IPC.MCP.CLEAR_TOOL_CHANGES, async (_, uuid: string): Promise<void> => {
+    mcp?.clearToolChanges(uuid);
   });
 
   ipcMain.on(IPC.SCRATCHPAD.CREATE, (event, { workspaceId, text }) => {

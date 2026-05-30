@@ -2,7 +2,7 @@
 import { App } from 'electron'
 import fs from 'fs'
 import { Configuration } from 'types/config'
-import { AddDocumentOptions, DocRepoQueryResponseItem, ImportBatch, SourceType } from 'types/rag'
+import { AddDocumentOptions, DocRepoQueryResponseItem, SourceType } from 'types/rag'
 import defaultSettings from '@root/defaults/settings.json'
 import { loadSettings } from '../config'
 import * as file from '../file'
@@ -29,7 +29,6 @@ export default class DocumentBaseImpl {
   embeddingModel: string
   workspaceId: string
   documents: DocumentSourceImpl[]
-  batches: ImportBatch[]
 
   constructor(app: App, uuid: string, name: string, embeddingEngine: string, embeddingModel: string, workspaceId: string, description?: string) {
     this.app = app
@@ -40,7 +39,6 @@ export default class DocumentBaseImpl {
     this.embeddingModel = embeddingModel
     this.workspaceId = workspaceId
     this.documents = []
-    this.batches = []
   }
 
   static fromJSON(app: App, json: any): DocumentBaseImpl {
@@ -49,7 +47,6 @@ export default class DocumentBaseImpl {
       const source = DocumentSourceImpl.fromJSON(doc)
       base.documents.push(source)
     }
-    base.batches = json.batches || []
     return base
   }
 
@@ -157,150 +154,130 @@ export default class DocumentBaseImpl {
     // make sure we are connected
     await this.connect()
 
+    // check if cancelled
+    if (opts?.abortSignal?.aborted) {
+      throw new Error()
+    }
+
+    // needed
+    const config: Configuration = loadSettings(this.app)
+    const loader = new Loader(config)
+    if (!loader.isParseable(source.type, source.origin)) {
+      throw new Error('[rag] Unsupported document type')
+    }
+
+    // log
+    console.log(`[rag] Extracting text from [${source.type}] ${source.origin}`)
+
+    // load the content
+    const text = await loader.load(source.type, source.origin)
+    if (!text) {
+      console.log('[rag] Unable to load document', source.origin)
+      throw new Error('Unable to load document')
+    }
+
+    // check if cancelled after loading
+    if (opts?.abortSignal?.aborted) {
+      throw new Error()
+    }
+
+    // check the size
+    if (opts?.skipSizeCheck !== true) {
+      const maxDocumentSizeMB = config.rag?.maxDocumentSizeMB ?? defaultSettings.rag.maxDocumentSizeMB
+      if (text.length > maxDocumentSizeMB * 1024 * 1024) {
+        const sizeMB = (text.length / (1024 * 1024)).toFixed(1)
+        throw new Error(`Document is too large: ${sizeMB}MB (maximum allowed: ${maxDocumentSizeMB}MB). Please reduce the file size or adjust the limit in settings.`)
+      }
+    }
+
+    // set title if web page
+    if (source.type === 'url') {
+      const titleMatch = text.match(/<title>(.*?)<\/title>/i)
+      if (titleMatch && titleMatch[1]) {
+        source.title = titleMatch[1].trim()
+      }
+    }
+
+    // now split
+    console.log(`[rag] Splitting document into chunks`)
+    const splitter = new Splitter(config)
+    const chunks = await splitter.split(text, opts?.abortSignal)
+
+    // loose estimate of the batch size based on:
+    // 1 token = 4 bytes
+    // max tokens = 8192 (apply a 75% contingency)
+    const batchSize = Math.min(EMBED_BATCH_SIZE, Math.floor(8192.0 * .75 / (splitter.chunkSize / 4.0)))
+    const batchCount = Math.ceil(chunks.length / batchSize)
+    const logInterval = Math.max(1, Math.floor(batchCount / 10))
+    console.log(`[rag] Embedding ${chunks.length} chunks into ${batchCount} batches`)
+
+    // we manage transactions for performance
+    let transactionSize = 0
+    await this.db.beginTransaction()
+
     try {
-      // check if cancelled
-      if (opts?.abortSignal?.aborted) {
-        throw new Error()
-      }
+      // now embed and store
+      let batchIndex = 0
+      const embedder = await Embedder.init(this.app, config, this.embeddingEngine, this.embeddingModel)
+      while (chunks.length > 0) {
 
-      // needed
-      const config: Configuration = loadSettings(this.app)
-      const loader = new Loader(config)
-      if (!loader.isParseable(source.type, source.origin)) {
-        throw new Error('[rag] Unsupported document type')
-      }
-
-      // log
-      console.log(`[rag] Extracting text from [${source.type}] ${source.origin}`)
-
-      // load the content
-      const text = await loader.load(source.type, source.origin)
-      if (!text) {
-        console.log('[rag] Unable to load document', source.origin)
-        throw new Error('Unable to load document')
-      }
-
-      // check if cancelled after loading
-      if (opts?.abortSignal?.aborted) {
-        throw new Error()
-      }
-
-      // check the size
-      if (opts?.skipSizeCheck !== true) {
-        const maxDocumentSizeMB = config.rag?.maxDocumentSizeMB ?? defaultSettings.rag.maxDocumentSizeMB
-        if (text.length > maxDocumentSizeMB * 1024 * 1024) {
-          const sizeMB = (text.length / (1024 * 1024)).toFixed(1)
-          throw new Error(`Document is too large: ${sizeMB}MB (maximum allowed: ${maxDocumentSizeMB}MB). Please reduce the file size or adjust the limit in settings.`)
+        // check if cancelled before each batch
+        if (opts?.abortSignal?.aborted) {
+          throw new Error()
         }
-      }
 
-      // set title if web page
-      if (source.type === 'url') {
-        const titleMatch = text.match(/<title>(.*?)<\/title>/i)
-        if (titleMatch && titleMatch[1]) {
-          source.title = titleMatch[1].trim()
+        // log
+        if (++batchIndex % logInterval === 0) {
+          console.log(`[rag] Embedding batch ${batchIndex} of ${batchCount} (${chunks.length} chunks left)`)
         }
-      }
 
-      // now split
-      console.log(`[rag] Splitting document into chunks`)
-      const splitter = new Splitter(config)
-      const chunks = await splitter.split(text, opts?.abortSignal)
+        // embed
+        const batch = chunks.splice(0, batchSize)
+        const embeddings = await embedder.embed(batch)
+        //console.log('Embeddings', JSON.stringify(embeddings, null, 2))
 
-      // notify that indexing is starting with chunk count
-      if (opts?.onIndexingStart) {
-        (opts.onIndexingStart as (chunkCount: number) => void)(chunks.length)
-      }
-
-      // loose estimate of the batch size based on:
-      // 1 token = 4 bytes
-      // max tokens = 8192 (apply a 75% contingency)
-      const batchSize = Math.min(EMBED_BATCH_SIZE, Math.floor(8192.0 * .75 / (splitter.chunkSize / 4.0)))
-      const batchCount = Math.ceil(chunks.length / batchSize)
-      const logInterval = Math.max(1, Math.floor(batchCount / 10))
-      console.log(`[rag] Embedding ${chunks.length} chunks into ${batchCount} batches`)
-
-      // we manage transactions for performance
-      let transactionSize = 0
-      await this.db.beginTransaction()
-
-      try {
-        // now embed and store
-        let batchIndex = 0
-        let indexedCount = 0
-        const totalChunks = chunks.length
-        const embedder = await Embedder.init(this.app, config, this.embeddingEngine, this.embeddingModel)
-        while (chunks.length > 0) {
-
-          // check if cancelled before each batch
-          if (opts?.abortSignal?.aborted) {
-            throw new Error()
+        // store each embedding as a document
+        for (let i = 0; i < batch.length; i++) {
+          await this.db.insert(source.uuid, batch[i], embeddings[i], {
+            uuid: source.uuid,
+            type: source.type,
+            title: source.title,
+            url: source.url
+          })
+          if (++transactionSize === 1000) {
+            await this.db.commitTransaction()
+            await this.db.beginTransaction()
+            transactionSize = 0
           }
-
-          // log
-          if (++batchIndex % logInterval === 0) {
-            console.log(`[rag] Embedding batch ${batchIndex} of ${batchCount} (${chunks.length} chunks left)`)
-          }
-
-          // embed
-          const batch = chunks.splice(0, batchSize)
-          const embeddings = await embedder.embed(batch)
-          //console.log('Embeddings', JSON.stringify(embeddings, null, 2))
-
-          // store each embedding as a document
-          for (let i = 0; i < batch.length; i++) {
-            await this.db.insert(source.uuid, batch[i], embeddings[i], {
-              uuid: source.uuid,
-              type: source.type,
-              title: source.title,
-              url: source.url
-            })
-            indexedCount++
-            if (++transactionSize === 1000) {
-              await this.db.commitTransaction()
-              await this.db.beginTransaction()
-              transactionSize = 0
-            }
-          }
-
-          // emit progress after each batch
-          if (opts?.onIndexingProgress) {
-            (opts.onIndexingProgress as (indexedChunks: number, totalChunks: number) => void)(indexedCount, totalChunks)
-          }
-
         }
 
-        // finalize
-        await this.db.commitTransaction()
-      } catch (error) {
-        // Cancel transaction on error or cancellation
-        try {
-          this.db.cancelTransaction()
-        } catch (cancelError) {
-          console.error('[rag] Error cancelling transaction:', cancelError)
-        }
-        throw error
       }
 
-      // Update metadata after successful processing (for file system sources only)
-      if (source.type === 'file' || source.type === 'folder') {
-        try {
-          const stats = fs.statSync(source.origin)
-          source.lastModified = stats.mtime.getTime()
-          source.fileSize = stats.size
-        } catch {
-          // File might have been deleted during processing
-        }
-      }
-
-      // done
-      opts?.callback?.()
-      opts?.onDocumentDone?.(source.uuid)
-
+      // finalize
+      await this.db.commitTransaction()
     } catch (error) {
-      opts?.onDocumentDone?.(source.uuid, error instanceof Error ? error : new Error(String(error)))
+      // Cancel transaction on error or cancellation
+      try {
+        this.db.cancelTransaction()
+      } catch (cancelError) {
+        console.error('[rag] Error cancelling transaction:', cancelError)
+      }
       throw error
     }
+
+    // Update metadata after successful processing (for file system sources only)
+    if (source.type === 'file' || source.type === 'folder') {
+      try {
+        const stats = fs.statSync(source.origin)
+        source.lastModified = stats.mtime.getTime()
+        source.fileSize = stats.size
+      } catch {
+        // File might have been deleted during processing
+      }
+    }
+
+    // done
+    opts?.callback?.()
 
   }
 
@@ -320,18 +297,8 @@ export default class DocumentBaseImpl {
 
       try {
         const doc = new DocumentSourceImpl(crypto.randomUUID(), item.type, item.origin)
-        // Notify parent that child file was created (for batch tracking)
-        opts?.onChildFileAdded?.(doc.uuid, doc.origin)
         // Don't pass callback to addDocument - we control callback frequency here
-        // But do pass batchId and onIndexingStart/onIndexingProgress for progress tracking
-        await this.addDocument(doc, {
-          ...opts,
-          callback: undefined,
-          onChildFileAdded: undefined,
-          onIndexingStart: opts?.onIndexingStart ? (chunkCount: number) => (opts.onIndexingStart as (fileUuid: string, chunkCount: number) => void)(doc.uuid, chunkCount) : undefined,
-          onIndexingProgress: opts?.onIndexingProgress ? (indexedChunks: number, totalChunks: number) => (opts.onIndexingProgress as (fileUuid: string, indexedChunks: number, totalChunks: number) => void)(doc.uuid, indexedChunks, totalChunks) : undefined,
-          onDocumentDone: opts?.onDocumentDone ? (_fileUuid: string, error?: Error) => opts.onDocumentDone!(doc.uuid, error) : undefined,
-        })
+        await this.addDocument(doc, {... opts, callback: undefined })
         source.items.push(doc)
 
         if ((++added) % ADD_COMMIT_EVERY === 0) {

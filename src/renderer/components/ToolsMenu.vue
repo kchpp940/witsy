@@ -67,4 +67,21 @@ const { menuItems, footerItems } = useToolsMenu({
   visibility: hidden;
   flex-basis: 1rem;
 }
+
+.context-menu.tools-menu .menu-item.server-has-errors > .menu-item-label {
+  color: var(--color-error) !important;
+}
+
+.context-menu.tools-menu .menu-item.server-has-errors > .menu-item-label::before {
+  content: '⚠';
+  margin-right: 0.5rem;
+  color: var(--color-error);
+}
+
+.context-menu.tools-menu .menu-item.tool-has-errors > .menu-item-label::before {
+  content: '✕';
+  margin-right: 0.5rem;
+  color: var(--color-error);
+  font-size: 0.75rem;
+}
 </style>
