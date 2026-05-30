@@ -19,7 +19,6 @@
           <SettingsTab class="experts" :title="t('settings.tabs.experts')" @change="load(settingsExperts)" :checked="initialTab == 'experts'"><BrainIcon class="icon" /></SettingsTab>
           <SettingsTab class="voice" :title="t('settings.tabs.voice')" @change="load(settingsVoice)" :checked="initialTab == 'voice'"><MicIcon class="icon" /></SettingsTab>
           <SettingsTab class="shortcuts" :title="t('settings.tabs.shortcuts')" @change="load(settingsShortcuts)" :checked="initialTab == 'shortcuts'"><CommandIcon class="icon" /></SettingsTab>
-          <SettingsTab class="quick-entries" :title="t('settings.tabs.quickEntries')" @change="load(settingsQuickEntries)" :checked="initialTab == 'quickEntries'"><RocketIcon class="icon" /></SettingsTab>
           <SettingsTab class="advanced" :title="t('settings.tabs.advanced')" @change="load(settingsAdvanced)" :checked="initialTab == 'advanced'"><BadgePlusIcon class="icon" /></SettingsTab>
         </ul>
       </main>
@@ -38,7 +37,6 @@
       <SettingsExperts ref="settingsExperts" />
       <SettingsVoice ref="settingsVoice" />
       <SettingsShortcuts ref="settingsShortcuts" />
-      <SettingsQuickEntries ref="settingsQuickEntries" />
       <SettingsAdvanced ref="settingsAdvanced" />
     </div>
   </div>
@@ -50,7 +48,7 @@ import useIpcListener from '@composables/ipc_listener'
 import { installTabs, showActiveTab } from '@renderer/utils/tabs'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
-import { AppWindowIcon, AppWindowMacIcon, BadgePlusIcon, BlocksIcon, BoxIcon, BrainIcon, CommandIcon, MicIcon, PanelsTopLeftIcon, RocketIcon, StarIcon, TelescopeIcon, WandIcon, ZapIcon } from 'lucide-vue-next'
+import { AppWindowIcon, AppWindowMacIcon, BadgePlusIcon, BlocksIcon, BoxIcon, BrainIcon, CommandIcon, MicIcon, PanelsTopLeftIcon, StarIcon, TelescopeIcon, WandIcon, ZapIcon } from 'lucide-vue-next'
 import { OpenSettingsPayload } from 'types/index'
 import { nextTick, onMounted, PropType, ref, watch } from 'vue'
 import SettingsAdvanced from '../settings/SettingsAdvanced.vue'
@@ -63,7 +61,6 @@ import SettingsGeneral from '../settings/SettingsGeneral.vue'
 import SettingsLLM from '../settings/SettingsLLM.vue'
 import SettingsModels from '../settings/SettingsModels.vue'
 import SettingsPlugins from '../settings/SettingsPlugins.vue'
-import SettingsQuickEntries from '../settings/SettingsQuickEntries.vue'
 import SettingsSkills from '../settings/SettingsSkills.vue'
 import SettingsShortcuts from '../settings/SettingsShortcuts.vue'
 import SettingsSidebar from '../settings/SettingsSidebar.vue'
@@ -100,7 +97,6 @@ const settingsCommands = ref(null)
 const settingsExperts = ref(null)
 const settingsVoice = ref(null)
 const settingsShortcuts = ref(null)
-const settingsQuickEntries = ref(null)
 const settingsAdvanced = ref(null)
 const settingsSidebar = ref(null)
 const activeTab = ref(null)
@@ -119,7 +115,6 @@ const settings = [
   settingsExperts,
   settingsVoice,
   settingsShortcuts,
-  settingsQuickEntries,
   settingsAdvanced,
   settingsSidebar
 ]

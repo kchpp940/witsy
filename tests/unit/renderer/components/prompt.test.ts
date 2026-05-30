@@ -11,6 +11,7 @@ import Chat from '@models/chat'
 import Attachment from '@models/attachment'
 import { getLlmLocale } from '@services/i18n'
 import Dialog from '@renderer/utils/dialog'
+import { useChatGeneration } from '@composables/useChatGeneration'
 
 enableAutoUnmount(afterAll)
 
@@ -68,6 +69,7 @@ vi.mock('@renderer/utils/image_utils', () => ({
 
 let wrapper: VueWrapper<any>
 let chat: Chat|null = null
+let chatGeneration: ReturnType<typeof useChatGeneration>
 
 beforeAll(async () => {
   useBrowserMock()
@@ -99,9 +101,18 @@ beforeEach(() => {
   }
 
   chat = new Chat()
+  chatGeneration = useChatGeneration()
 
   // for an unknown reason enableTools make some of the menu tests fail even though things work
-  wrapper = mount(Prompt, { ...stubTeleport, props: { chat: chat, enableTools: false } } )
+  wrapper = mount(Prompt, {
+    global: {
+      ...stubTeleport.global,
+      provide: {
+        'chatGeneration': chatGeneration
+      }
+    },
+    props: { chat: chat, enableTools: false },
+  })
 })
 
 test('Render', () => {
@@ -249,8 +260,9 @@ test('Sends with right parameters', async () => {
 
 test('Show stop button when working', async () => {
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
+  await wrapper.vm.$nextTick()
   expect(wrapper.find('.send').exists()).toBe(false)
   expect(wrapper.find('.stop').exists()).toBe(true)
   await wrapper.find('.send-stop').trigger('click')
@@ -261,9 +273,9 @@ test('promptingState starts as idle', () => {
   expect(wrapper.vm.promptingState).toBe('idle')
 })
 
-test('promptingState changes to prompting when message transient', async () => {
+test('promptingState changes to prompting when generation starts', async () => {
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
   await wrapper.vm.$nextTick()
   expect(wrapper.vm.promptingState).toBe('prompting')
@@ -271,7 +283,7 @@ test('promptingState changes to prompting when message transient', async () => {
 
 test('promptingState changes to canceling when stop clicked', async () => {
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
   await wrapper.vm.$nextTick()
   expect(wrapper.vm.promptingState).toBe('prompting')
@@ -280,17 +292,15 @@ test('promptingState changes to canceling when stop clicked', async () => {
   expect(wrapper.vm.promptingState).toBe('canceling')
 })
 
-test('promptingState returns to idle when message completes', async () => {
+test('promptingState returns to idle when generation completes', async () => {
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
   await wrapper.vm.$nextTick()
   expect(wrapper.vm.promptingState).toBe('prompting')
 
-  // Create new chat with completed message to trigger watcher
-  const completedChat = Chat.fromJson({ messages: [ {} ] })
-  completedChat.messages[0].transient = false
-  await wrapper.setProps({ chat: completedChat })
+  // Complete generation
+  chatGeneration.completeGeneration(chat.uuid, 'success')
   await wrapper.vm.$nextTick()
   expect(wrapper.vm.promptingState).toBe('idle')
 })
@@ -302,7 +312,7 @@ test('Stop button shows correct icon based on state', async () => {
 
   // Prompting - shows stop icon
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
   await wrapper.vm.$nextTick()
   expect(wrapper.find('.send').exists()).toBe(false)
@@ -311,7 +321,7 @@ test('Stop button shows correct icon based on state', async () => {
 
 test('Stop button has canceling class when canceling', async () => {
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
   await wrapper.vm.$nextTick()
 
@@ -323,7 +333,7 @@ test('Stop button has canceling class when canceling', async () => {
 
 test('Escape key triggers stop when prompting', async () => {
   const chat = Chat.fromJson({ messages: [ {} ] })
-  chat.messages[0].transient = true
+  chatGeneration.startGeneration(chat.uuid)
   await wrapper.setProps({ chat: chat })
   await wrapper.vm.$nextTick()
 

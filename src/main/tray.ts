@@ -1,15 +1,14 @@
 import { App, Menu, nativeImage, Tray } from 'electron';
 import path from 'path';
+import PromptAnywhere from './automations/anywhere';
+import Commander from './automations/commander';
+import ReadAloud from './automations/readaloud';
+import Dictation from './automations/dictation';
 import AutoUpdater from './autoupdate';
 import { loadSettings } from './config';
 import { useI18n } from './i18n';
-import { executeQuickEntry, normalizeQuickEntry } from './quick_entry';
 import * as shortcuts from './shortcuts';
 import * as window from './window';
-
-let instance: any = null;
-
-export const getTray = () => instance;
 
 export default class {
 
@@ -22,21 +21,12 @@ export default class {
     this.app = app;
     this.quit = quit;
     this.autoUpdater = autoUpdater;
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    instance = this;
   }
 
   destroy = () => {
     if (this.tray) {
       this.tray.destroy();
       this.tray = null;
-    }
-    instance = null;
-  }
-
-  refreshMenu = () => {
-    if (this.tray) {
-      this.tray.setContextMenu(Menu.buildFromTemplate(this.buildTrayMenu()));
     }
   }
 
@@ -86,11 +76,17 @@ export default class {
 
   private buildTrayMenu = (): Array<Electron.MenuItemConstructorOptions> => {
 
+    // get i18n
     const t = useI18n(this.app);
-    const config = loadSettings(this.app);
 
+    // load the config
+    const config = loadSettings(this.app);
+    const configShortcuts = config.shortcuts;
+
+    // visible does not seem to work for role 'about' and type 'separator' so we need to add them manually
     let menuItems: Array<Electron.MenuItemConstructorOptions> = []
   
+    // start with update
     if (this.autoUpdater.updateAvailable) {
       menuItems = [
         ...menuItems,
@@ -99,18 +95,72 @@ export default class {
       ]
     } 
   
-    const trayEntries = (config.quickEntries || [])
-      .filter((e: any) => e.showInTray)
-      .map((e: any) => normalizeQuickEntry(e))
-    for (const entry of trayEntries) {
-      menuItems.push({
-        label: entry.label,
-        accelerator: shortcuts.shortcutAccelerator(entry.shortcut),
-        click: () => executeQuickEntry(this.app, entry),
-      })
-    }
-
+    // // for other platform
+    // if (process.platform !== 'darwin') {
+    //   menuItems = [
+    //     ...menuItems,
+    //     { role: 'about' },
+    //     { 
+    //       label: t('menu.app.checkForUpdates'),
+    //       click: () => this.autoUpdater.check()
+    //     },
+    //     { type: 'separator' },
+    //   ]
+    // }
+  
+    // add common stuff
     menuItems = menuItems.concat([
+      {
+        label: t('tray.menu.mainWindow'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.main),
+        click: () => window.openMainWindow({ queryParams: { view: 'chat'} }),
+      },
+      {
+        label: t('tray.menu.quickPrompt'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.prompt),
+        click: () => PromptAnywhere.open(),
+      },
+      {
+        label: t('tray.menu.runAiCommand'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.command),
+        click: () => Commander.initCommand(this.app),
+      },
+      {
+        type: 'separator'
+      },
+      {
+        label: t('tray.menu.scratchpad'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.scratchpad),
+        click: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } })
+      },
+      {
+        label: t('tray.menu.designStudio'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.studio),
+        click: () => window.openDesignStudioWindow(),
+      },
+      {
+        label: t('tray.menu.audioBooth'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.audioBooth),
+        click: () => window.openAudioBooth(),
+      },
+      {
+        label: t('tray.menu.voiceMode'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.realtime),
+        click: () => window.openRealtimeChatWindow(),
+      },
+      {
+        type: 'separator'
+      },
+      {
+        label: t('tray.menu.startDictation'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.dictation),
+        click: () => Dictation.initDictation(),
+      },
+      {
+        label: t('tray.menu.readAloud'),
+        accelerator: shortcuts.shortcutAccelerator(configShortcuts?.readaloud),
+        click: () => ReadAloud.read(this.app),
+      },
       {
         type: 'separator'
       },
@@ -120,16 +170,31 @@ export default class {
       },
     ])
 
+    // if (config.general?.enableHttpEndpoints) {
+    //   menuItems = menuItems.concat([
+    //     {
+    //       type: 'separator'
+    //     },
+    //     {
+    //       label: t('tray.menu.httpServer', { port: HttpServer.getInstance().getPort() }),
+    //       enabled: false
+    //     },
+    //   ])
+    // }
+
+    // finally quit
     menuItems = menuItems.concat([
       {
         type: 'separator'
       },
       {
         label: t('tray.menu.quit'),
+        /*accelerator: 'Command+Q', */
         click: () => this.quit()
       }
     ]);
 
+    // return
     return menuItems;
   };
 

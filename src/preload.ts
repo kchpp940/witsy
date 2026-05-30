@@ -130,17 +130,6 @@ contextBridge.exposeInMainWorld(
       register: (): void => { return ipcRenderer.send(IPC.SHORTCUTS.REGISTER) },
       unregister: (): void => { return ipcRenderer.send(IPC.SHORTCUTS.UNREGISTER) },
     },
-    tray: {
-      refreshMenu: (): void => { return ipcRenderer.send(IPC.TRAY.REFRESH_MENU) },
-    },
-    quickEntry: {
-      list: (): Promise<any[]> => { return ipcRenderer.invoke(IPC.QUICK_ENTRY.LIST) },
-      execute: (entry: any): Promise<{ success: boolean; error?: string }> => { return ipcRenderer.invoke(IPC.QUICK_ENTRY.EXECUTE, entry) },
-      executeById: (entryId: string, params?: Record<string, string>): Promise<{ success: boolean; error?: string }> => { return ipcRenderer.invoke(IPC.QUICK_ENTRY.EXECUTE_BY_ID, entryId, params) },
-      validate: (entries: any[]): Promise<any[]> => { return ipcRenderer.invoke(IPC.QUICK_ENTRY.VALIDATE, entries) },
-      normalize: (entry: any): Promise<any> => { return ipcRenderer.invoke(IPC.QUICK_ENTRY.NORMALIZE, entry) },
-      normalizeAll: (entries: any[]): Promise<any[]> => { return ipcRenderer.invoke(IPC.QUICK_ENTRY.NORMALIZE_ALL, entries) },
-    },
     config: {
       localeUI(): string { return ipcRenderer.sendSync(IPC.CONFIG.GET_LOCALE_UI) },
       localeLLM(): string { return ipcRenderer.sendSync(IPC.CONFIG.GET_LOCALE_LLM) },

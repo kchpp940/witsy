@@ -421,17 +421,6 @@ declare global {
         register(): void
         unregister(): void
       }
-      tray: {
-        refreshMenu(): void
-      }
-      quickEntry: {
-        list(): Promise<any[]>
-        execute(entry: any): Promise<{ success: boolean; error?: string }>
-        executeById(entryId: string, params?: Record<string, string>): Promise<{ success: boolean; error?: string }>
-        validate(entries: any[]): Promise<any[]>
-        normalize(entry: any): Promise<any>
-        normalizeAll(entries: any[]): Promise<any[]>
-      }
       update: {
         check(): void
         isAvailable(): boolean

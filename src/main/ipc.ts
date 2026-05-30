@@ -45,8 +45,6 @@ import * as i18n from './i18n';
 import * as interpreter from './interpreter';
 import * as markdown from './markdown';
 import * as debug from './network';
-import { getTray } from './tray';
-import { executeQuickEntry, validateQuickEntries, normalizeQuickEntry, normalizeQuickEntries } from './quick_entry';
 import * as ollama from './ollama';
 import * as pdf from './pdf';
 import * as scratchpadManager from './scratchpad';
@@ -424,46 +422,6 @@ export const installIpc = (
 
   ipcMain.on(IPC.SHORTCUTS.IS_VALID_NATIVE, (event, shortcut) => {
     event.returnValue = KeyMonitor.parseNativeShortcut(shortcut) !== null;
-  });
-
-  ipcMain.on(IPC.TRAY.REFRESH_MENU, () => {
-    const tray = getTray();
-    if (tray) {
-      tray.refreshMenu();
-    }
-  });
-
-  ipcMain.handle(IPC.QUICK_ENTRY.LIST, () => {
-    const settings = config.loadSettings(app);
-    return settings.quickEntries || [];
-  });
-
-  ipcMain.handle(IPC.QUICK_ENTRY.EXECUTE_BY_ID, (_, entryId: string, params?: Record<string, string>) => {
-    const settings = config.loadSettings(app);
-    const entry = settings.quickEntries?.find((e: any) => e.id === entryId);
-    if (!entry) {
-      return { success: false, error: `Quick entry '${entryId}' not found` };
-    }
-    const entryToExecute = params ? { ...entry, params: { ...entry.params, ...params } } : entry;
-    executeQuickEntry(app, entryToExecute);
-    return { success: true };
-  });
-
-  ipcMain.handle(IPC.QUICK_ENTRY.EXECUTE, (_, entry) => {
-    executeQuickEntry(app, entry);
-    return { success: true };
-  });
-
-  ipcMain.handle(IPC.QUICK_ENTRY.VALIDATE, (_, entries) => {
-    return validateQuickEntries(entries);
-  });
-
-  ipcMain.handle(IPC.QUICK_ENTRY.NORMALIZE, (_, entry) => {
-    return normalizeQuickEntry(entry);
-  });
-
-  ipcMain.handle(IPC.QUICK_ENTRY.NORMALIZE_ALL, (_, entries) => {
-    return normalizeQuickEntries(entries);
   });
 
   ipcMain.on(IPC.APP.FULLSCREEN, (_, payload) => {

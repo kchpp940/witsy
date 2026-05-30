@@ -55,13 +55,15 @@ test('Creates tray', async () => {
   tray.install()
   expect(tray.tray).toBeDefined()
   expect(Menu.buildFromTemplate).toHaveBeenCalled()
-  const menuItems = (Menu.buildFromTemplate as Mock).mock.calls[0][0]
-  const labels = menuItems.map((item: any) => item.label)
-  expect(labels).toContain('Main Window')
-  expect(labels).toContain('Quick Prompt')
-  expect(labels).toContain('Scratchpad')
-  expect(labels).toContain('tray.menu.settings')
-  expect(labels).toContain('tray.menu.quit')
+  expect((Menu.buildFromTemplate as Mock).mock.calls[0][0]).toHaveLength(15)
+  expect((Menu.buildFromTemplate as Mock).mock.calls[0][0].map((item: any) => item.label)).toEqual([
+    'tray.menu.mainWindow', 'tray.menu.quickPrompt', 'tray.menu.runAiCommand', undefined,
+    'tray.menu.scratchpad', 'tray.menu.designStudio', 'tray.menu.audioBooth', 'tray.menu.voiceMode', undefined,
+    'tray.menu.startDictation', 'tray.menu.readAloud', undefined,
+    'tray.menu.settings', undefined,
+    // 'tray.menu.httpServer', undefined,
+    'tray.menu.quit'
+  ]);
   expect(tray.tray.setContextMenu).toHaveBeenCalled()
   expect(tray.tray.on).toHaveBeenCalledTimes(2)
 });

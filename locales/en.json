@@ -3137,26 +3137,6 @@
         "title": "YouTube"
       }
     },
-    "quickEntries": {
-      "title": "Quick Entries",
-      "label": "Label",
-      "target": "Target",
-      "view": "View",
-      "workspace": "Workspace",
-      "shortcut": "Shortcut",
-      "showInTray": "Tray menu",
-      "showInHttp": "HTTP API",
-      "httpPath": "HTTP path",
-      "add": "Add Entry",
-      "error": {
-        "title": "Configuration Errors",
-        "noLabel": "Entry #{index} is missing a label",
-        "noView": "Entry '{label}' (mainView target) is missing a view",
-        "noHttpPath": "Entry '{label}' has HTTP API enabled but no HTTP path",
-        "duplicateHttpPath": "Duplicate HTTP path '{path}' in entries: #{indices}",
-        "duplicateShortcut": "Duplicate shortcut '{key}' in entries: #{indices}"
-      }
-    },
     "shortcuts": {
       "aiCommands": "@:{'tray.menu.runAiCommand'}",
       "aiCommandsUsage": "Usage: Highlight your text, press keyboard shortcut then choose an Al command",
@@ -3183,7 +3163,6 @@
       "llm": "LLM",
       "models": "Models",
       "plugins": "Plugins",
-      "quickEntries": "Quick Entries",
       "shortcuts": "Shortcuts",
       "sidebar": "Sidebar",
       "skills": "Skills",

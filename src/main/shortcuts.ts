@@ -2,9 +2,7 @@
 import { App, globalShortcut } from 'electron';
 import { ShortcutCallbacks } from 'types/automation';
 import { ElectronShortcut, Shortcut, disabledShortcutKey } from 'types/index';
-import { QuickEntry } from 'types/config';
 import { loadSettings } from './config';
-import { executeQuickEntry, normalizeQuickEntry } from './quick_entry';
 
 const isElectronShortcut = (shortcut: Shortcut): shortcut is ElectronShortcut => {
   return shortcut.type !== 'native';
@@ -17,36 +15,25 @@ export const unregisterShortcuts = () => {
 
 export const registerShortcuts = (app: App, callbacks: ShortcutCallbacks): void => {
 
+  // unregister
   unregisterShortcuts();
 
+  // load the config
   const config = loadSettings(app);
 
+  // now register
   console.info('Registering shortcuts')
+  registerShortcut('prompt', config.shortcuts.prompt, callbacks.prompt);
+  registerShortcut('chat', config.shortcuts.main, callbacks.chat);
+  registerShortcut('scratchpad', config.shortcuts.scratchpad, callbacks.scratchpad);
+  registerShortcut('command', config.shortcuts.command, callbacks.command);
+  registerShortcut('readaloud', config.shortcuts.readaloud, callbacks.readaloud);
+  registerShortcut('dictation', config.shortcuts.dictation, callbacks.dictation);
+  registerShortcut('audioBooth', config.shortcuts.audioBooth, callbacks.audioBooth);
+  registerShortcut('realtime', config.shortcuts.realtime, callbacks.realtime);
+  registerShortcut('studio', config.shortcuts.studio, callbacks.studio);
+  registerShortcut('forge', config.shortcuts.forge, callbacks.forge);
 
-  if (config.quickEntries?.length > 0) {
-    registerQuickEntryShortcuts(app, config.quickEntries)
-  } else {
-    registerShortcut('prompt', config.shortcuts.prompt, callbacks.prompt);
-    registerShortcut('chat', config.shortcuts.main, callbacks.chat);
-    registerShortcut('scratchpad', config.shortcuts.scratchpad, callbacks.scratchpad);
-    registerShortcut('command', config.shortcuts.command, callbacks.command);
-    registerShortcut('readaloud', config.shortcuts.readaloud, callbacks.readaloud);
-    registerShortcut('dictation', config.shortcuts.dictation, callbacks.dictation);
-    registerShortcut('audioBooth', config.shortcuts.audioBooth, callbacks.audioBooth);
-    registerShortcut('realtime', config.shortcuts.realtime, callbacks.realtime);
-    registerShortcut('studio', config.shortcuts.studio, callbacks.studio);
-    registerShortcut('forge', config.shortcuts.forge, callbacks.forge);
-  }
-
-}
-
-const registerQuickEntryShortcuts = (app: App, entries: QuickEntry[]): void => {
-  for (const rawEntry of entries) {
-    const entry = normalizeQuickEntry(rawEntry)
-    if (entry.shortcut) {
-      registerShortcut(`quickEntry:${entry.id}`, entry.shortcut, () => executeQuickEntry(app, entry))
-    }
-  }
 }
 
 const keyToAccelerator = (key: string): string => {
