@@ -1,7 +1,7 @@
 <template>
   <ModalDialog id="folder-contents" ref="dialog" >
     <template #header>
-      {{ title }}
+      {{ t('docRepo.folder.contents') }}
     </template>
     <template #body>
       <div class="sticky-table-container">
@@ -9,16 +9,49 @@
           <thead>
             <tr>
               <th>{{ t('common.filename') }}</th>
-              <th>{{ t('common.path') }}</th>
+              <th>{{ t('docRepo.status.stage') }}</th>
+              <th>{{ t('docRepo.status.progress') }}</th>
+              <th>{{ t('docRepo.status.chunks') }}</th>
+              <th>{{ t('common.status') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="file in files" :key="file.path">
-              <td>{{ file.filename }}</td>
-              <td>{{ file.relativePath }}</td>
+            <tr v-for="item in batchItems" :key="item.uuid">
+              <td>{{ getFilename(item.origin) }}</td>
+              <td>{{ getStageLabel(item.stage) }}</td>
+              <td>
+                <div class="progress-info-inline">
+                  <div class="progress-bar-small">
+                    <div 
+                      class="progress-fill" 
+                      :style="{ width: `${item.progress}%` }"
+                    ></div>
+                  </div>
+                  <span>{{ Math.round(item.progress) }}%</span>
+                </div>
+              </td>
+              <td v-if="item.totalChunks > 0">{{ item.processedChunks }}/{{ item.totalChunks }}</td>
+              <td v-else>-</td>
+              <td>
+                <span class="tag info" v-if="item.status === 'processing' || item.status === 'queued'">
+                  {{ t('docRepo.status.wip') }}
+                </span>
+                <span class="tag success" v-else-if="item.status === 'completed'">
+                  {{ t('docRepo.status.done') }}
+                </span>
+                <span class="tag danger" v-else-if="item.status === 'error'">
+                  {{ t('docRepo.status.error') }}
+                  <button v-if="item.retryCount < 3" class="retry-btn" @click="onRetry(item.uuid)">
+                    {{ t('docRepo.status.retry') }}
+                  </button>
+                </span>
+              </td>
             </tr>
           </tbody>
         </table>
+      </div>
+      <div v-if="batchItems.length === 0" class="empty-message">
+        {{ t('docRepo.folder.noFiles') }}
       </div>
     </template>
     <template #footer>
@@ -31,32 +64,48 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { DocumentSource } from 'types/rag'
+import { ProcessingStage, ImportStatus } from 'types/rag'
 import { t } from '@services/i18n'
+import { useDocRepoEvents } from '@composables/useDocRepoEvents'
 import ModalDialog from '@components/ModalDialog.vue'
 
-// Props
 const props = defineProps({
-  folder: {
-    type: Object as () => DocumentSource | null,
+  parentItemId: {
+    type: String,
+    default: ''
   }
 })
 
+const { getBatchItems, retryItem } = useDocRepoEvents()
+
 const dialog = ref(null)
-  
 const emit = defineEmits(['close'])
 
-// Computed
-const title = computed(() => {
-  return props.folder?.filename || ''
+const batchItems = computed(() => {
+  if (!props.parentItemId) return []
+  return getBatchItems(props.parentItemId)
 })
 
-const files = computed(() => {
-  if (!props.folder || props.folder.type !== 'folder') return []
-  return extractFolderFiles(props.folder)
-})
+const getFilename = (origin: string): string => {
+  const parts = origin.replace(/\\/g, '/').split('/')
+  return parts[parts.length - 1] || origin
+}
 
-// Methods
+const getStageLabel = (stage: ProcessingStage): string => {
+  const labels: Record<ProcessingStage, string> = {
+    parsing: t('docRepo.status.parsing'),
+    splitting: t('docRepo.status.splitting'),
+    embedding: t('docRepo.status.embedding'),
+    storing: t('docRepo.status.storing'),
+    completed: t('docRepo.status.done')
+  }
+  return labels[stage] || stage
+}
+
+const onRetry = (uuid: string) => {
+  retryItem(uuid)
+}
+
 const show = () => {
   dialog.value?.show()
 }
@@ -69,70 +118,6 @@ const onClose = () => {
   close()
 }
 
-const extractFolderFiles = (folder: DocumentSource): Array<{ filename: string, relativePath: string, path: string }> => {
-  if (folder.type !== 'folder') return []
-  
-  const results: Array<{ filename: string, relativePath: string, path: string }> = []
-  
-  // Helper functions for path operations
-  const getBasename = (fullPath: string): string => {
-    const parts = fullPath.replace(/\\/g, '/').split('/')
-    return parts[parts.length - 1] || ''
-  }
-  
-  const getDirname = (fullPath: string): string => {
-    const parts = fullPath.replace(/\\/g, '/').split('/')
-    parts.pop() // remove filename
-    return parts.join('/')
-  }
-  
-  const getRelativePath = (from: string, to: string): string => {
-    const fromParts = from.replace(/\\/g, '/').split('/').filter(p => p)
-    const toParts = to.replace(/\\/g, '/').split('/').filter(p => p)
-    
-    // Find common prefix
-    let i = 0
-    while (i < fromParts.length && i < toParts.length && fromParts[i] === toParts[i]) {
-      i++
-    }
-    
-    // Calculate relative path
-    const upLevels = fromParts.length - i
-    const downPath = toParts.slice(i)
-    
-    if (upLevels === 0 && downPath.length === 0) {
-      return '.'
-    }
-    
-    const result = [...Array(upLevels).fill('..'), ...downPath].join('/')
-    return result || '.'
-  }
-  
-  const processItem = (item: DocumentSource, basePath: string) => {
-    if (item.type === 'file') {
-      const fullPath = item.origin
-      const dirPath = getDirname(fullPath)
-      const relativePath = getRelativePath(basePath, dirPath)
-      const filename = getBasename(fullPath)
-      results.push({
-        filename,
-        relativePath,
-        path: fullPath
-      })
-    } else if (item.type === 'folder' && item.items) {
-      // Recursively process folder contents
-      item.items.forEach(subItem => processItem(subItem, basePath))
-    }
-  }
-  
-  if (folder.items) {
-    folder.items.forEach(item => processItem(item, folder.origin))
-  }
-  
-  return results.sort((a, b) => a.relativePath.localeCompare(b.relativePath) || a.filename.localeCompare(b.filename))
-}
-
-// Expose methods
 defineExpose({
   show,
 })
@@ -142,8 +127,49 @@ defineExpose({
 <style>
 
 #folder-contents .modal-popup {
-  width: 48rem;
-  max-width: 48rem;
+  width: 60rem;
+  max-width: 60rem;
+}
+
+.progress-info-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.progress-bar-small {
+  width: 6rem;
+  height: 0.5rem;
+  background-color: var(--control-bg-color);
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background-color: var(--color-primary);
+  transition: width 0.3s ease;
+}
+
+.retry-btn {
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  border: none;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.retry-btn:hover {
+  opacity: 0.9;
+}
+
+.empty-message {
+  text-align: center;
+  padding: 2rem;
+  color: var(--faded-text-color);
 }
 
 </style>

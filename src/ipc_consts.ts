@@ -357,6 +357,7 @@ export type IpcSignal =
   | 'docrepo-model-downloaded'    // Embedding model downloaded
   | 'docrepo-process-item-start'  // Doc processing started
   | 'docrepo-process-item-done'   // Doc processing completed
+  | 'docrepo-process-item-progress' // Doc processing progress update
   | 'docrepo-add-document-done'   // Document added successfully
   | 'docrepo-add-document-error'  // Document add failed
   | 'docrepo-del-document-done'   // Document deleted

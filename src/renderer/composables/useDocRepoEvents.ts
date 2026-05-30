@@ -1,48 +1,72 @@
 import Dialog from '@renderer/utils/dialog'
-import { DocRepoAddDocResponse, DocumentQueueItem } from 'types/rag'
-import { onMounted, ref } from 'vue'
+import { useDocRepoImportStore } from '@services/docrepoImportStore'
+import { DocRepoAddDocResponse, DocRepoProcessProgress, DocumentQueueItem } from 'types/rag'
+import { onMounted } from 'vue'
 import useIpcListener from './ipc_listener'
 
-export function useDocRepoEvents(type: string) {
-
+export function useDocRepoEvents(type?: string) {
   const { onIpcEvent } = useIpcListener()
-
-  const loading = ref(false)
-  const processingItems = ref<string[]>([])
-  const processingBases = ref<string[]>([])
+  const {
+    state,
+    isProcessing,
+    queueLength,
+    activeBases,
+    activeItems,
+    currentItem,
+    isBaseProcessing,
+    isItemProcessing,
+    getItemStatus,
+    getBaseItems,
+    getBatchItems,
+    retryItem,
+    onProcessItemStart: handleProcessItemStart,
+    onProcessItemDone: handleProcessItemDone,
+    onProcessItemProgress: handleProcessItemProgress,
+    addImportItem
+  } = useDocRepoImportStore()
 
   const onProcessItemStart = (payload: DocumentQueueItem) => {
-    processingItems.value.push(payload.parentDocId ?? payload.uuid)
-    if (!processingBases.value.includes(payload.baseId)) {
-      processingBases.value.push(payload.baseId)
-    }
+    handleProcessItemStart(payload)
   }
 
   const onProcessItemDone = (payload: DocumentQueueItem) => {
-    processingItems.value = processingItems.value.filter(id => id !== (payload.parentDocId ?? payload.uuid))
-    processingBases.value = processingBases.value.filter(id => id !== payload.baseId)
+    handleProcessItemDone(payload.uuid)
+  }
+
+  const onProcessItemProgress = (payload: DocRepoProcessProgress) => {
+    handleProcessItemProgress(
+      payload.uuid, 
+      payload.stage, 
+      payload.progress, 
+      payload.totalChunks, 
+      payload.processedChunks,
+      payload.totalItems,
+      payload.processedItems
+    )
   }
 
   const onAddDocDone = (payload: DocRepoAddDocResponse) => {
-    const queueLength = payload.queueLength
-    loading.value = queueLength > 0
+    if (payload.queueItem) {
+      addImportItem(payload.queueItem)
+    }
   }
 
   const onAddDocError = (payload: DocRepoAddDocResponse) => {
-    const queueLength = payload.queueLength
-    loading.value = queueLength > 0
-    if (payload.queueItem?.type === type && payload.error?.length) {
+    if (payload.queueItem) {
+      handleProcessItemDone(payload.queueItem.uuid, payload.error)
+    }
+    if (type && payload.queueItem?.type === type && payload.error?.length) {
       Dialog.alert(payload.error)
     }
   }
 
   const onDelDocDone = () => {
-    loading.value = false
   }
 
   onMounted(() => {
     onIpcEvent('docrepo-process-item-start', onProcessItemStart)
     onIpcEvent('docrepo-process-item-done', onProcessItemDone)
+    onIpcEvent('docrepo-process-item-progress', onProcessItemProgress)
     onIpcEvent('docrepo-add-document-done', onAddDocDone)
     onIpcEvent('docrepo-add-document-error', onAddDocError)
     onIpcEvent('docrepo-del-document-done', onDelDocDone)
@@ -55,8 +79,17 @@ export function useDocRepoEvents(type: string) {
   })
 
   return {
-    loading,
-    processingItems,
-    processingBases
+    state,
+    isProcessing,
+    queueLength,
+    activeBases,
+    activeItems,
+    currentItem,
+    isBaseProcessing,
+    isItemProcessing,
+    getItemStatus,
+    getBaseItems,
+    getBatchItems,
+    retryItem
   }
 }

@@ -200,7 +200,6 @@ import Waveform from '@components/Waveform.vue'
 import useEventBus from '@composables/event_bus'
 import useEventListener from '@composables/event_listener'
 import useIpcListener from '@composables/ipc_listener'
-import { ChatGenerationController } from '@composables/useChatGeneration'
 import Attachment from '@models/attachment'
 import Chat from '@models/chat'
 import Message from '@models/message'
@@ -217,7 +216,7 @@ import { Command, CustomInstruction, Expert, MessageExecutionMode } from 'types/
 import { McpServerWithTools, McpTool } from 'types/mcp'
 import { DocumentBase } from 'types/rag'
 import { Skill } from 'types/skills'
-import { computed, inject, nextTick, onMounted, PropType, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, PropType, ref, watch } from 'vue'
 import useAudioRecorder from '../audio/audio_recorder'
 import useTranscriber from '../audio/transcriber'
 import { isSTTReady, StreamingChunk } from '../voice/stt'
@@ -250,9 +249,6 @@ export type HistoryProvider = (event: KeyboardEvent) => string[]
 const { emitBusEvent } = useEventBus()
 const { onDomEvent, offDomEvent } = useEventListener()
 const { onIpcEvent } = useIpcListener()
-
-// inject chat generation controller from parent
-const chatGeneration = inject<ChatGenerationController>('chatGeneration', undefined)
 
 const props = defineProps({
   chat: {
@@ -380,15 +376,15 @@ const isProcessing = computed(() => {
 })
 
 type PromptingState = 'idle' | 'prompting' | 'canceling'
+const promptingState = ref<PromptingState>('idle')
 
-// Get prompting state from chat generation controller (single source of truth)
-const promptingState = computed<PromptingState>(() => {
-  if (chatGeneration && props.chat) {
-    const status = chatGeneration.getStatus(props.chat.uuid)
-    if (status === 'generating') return 'prompting'
-    if (status === 'canceling') return 'canceling'
+// Watch for changes in message transient state
+watch(() => props.chat?.lastMessage()?.transient, (isTransient) => {
+  if (isTransient && promptingState.value === 'idle') {
+    promptingState.value = 'prompting'
+  } else if (!isTransient && promptingState.value !== 'idle') {
+    promptingState.value = 'idle'
   }
-  return 'idle'
 })
 
 const expertsMenuItems = computed(() => {
@@ -466,7 +462,7 @@ const isFavoriteModel = computed(() => llmManager.isFavoriteModel(props.chat?.en
 
 // Escape key to abort generation (document-level)
 const onEscapeKey = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && (promptingState.value !== 'idle' || props.isGenerating)) {
+  if (event.key === 'Escape' && (promptingState.value === 'prompting' || props.isGenerating)) {
     onStopPrompting()
     event.preventDefault()
     event.stopPropagation()
@@ -659,9 +655,7 @@ const onSendPrompt = () => {
 }
 
 const onStopPrompting = () => {
-  if (chatGeneration && props.chat) {
-    chatGeneration.stopGeneration(props.chat.uuid)
-  }
+  promptingState.value = 'canceling'
   emit('stop', null)
 }
 

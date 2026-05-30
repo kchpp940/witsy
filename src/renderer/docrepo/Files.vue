@@ -18,9 +18,19 @@
             <div class="subtext" v-else>{{ filesize(doc.fileSize) }}</div>
           </div>
           <div class="actions">
-            <div class="tag info" v-if="processingItems.includes(doc.uuid)">
-              {{ t('docRepo.status.wip') }}
-            </div>
+            <template v-if="isItemProcessing(doc.uuid) && getItemStatus(doc.uuid)">
+              <div class="progress-info">
+                <div class="progress-bar">
+                  <div 
+                    class="progress-fill" 
+                    :style="{ width: `${getItemStatus(doc.uuid)?.progress || 0}%` }"
+                  ></div>
+                </div>
+                <span class="progress-text">
+                  {{ getStatusText(doc) }}
+                </span>
+              </div>
+            </template>
             <div class="tag success" v-else>{{ t('docRepo.status.done') }}</div>
             <SearchIcon
               :style="{ visibility: doc.type === 'folder' ? 'visible' : 'hidden' }"
@@ -34,7 +44,7 @@
               v-tooltip="{ text: t('docRepo.view.tooltips.openInExplorer'), position: 'left' }"
               @click="onOpenInExplorer(doc)"
             />
-            <Trash2Icon v-if="!processingItems.includes(doc.uuid)"
+            <Trash2Icon v-if="!isItemProcessing(doc.uuid)"
               class="icon remove"
               v-tooltip="{ text: t('common.delete'), position: 'left' }"
               @click="onDelDoc(doc)"
@@ -55,7 +65,7 @@
       <button name="addDocs" class="secondary" @click="onAddFiles"><FilePlusIcon /> {{ t('docRepo.view.tooltips.addFile') }}</button>
       <button name="addFolder" class="secondary" @click="onAddFolder"><FolderPlusIcon /> {{ t('docRepo.view.tooltips.addFolder') }}</button>
     </div>
-    <Folder ref="folderRef" :folder="selectedFolder" @close="selectedFolder = null" />
+    <Folder ref="folderRef" :parentItemId="selectedFolder?.uuid || ''" @close="selectedFolder = null" />
   </div>
 </template>
 
@@ -78,7 +88,7 @@ const props = defineProps<{
 }>()
 
 // use composable for IPC events
-const { loading, processingItems } = useDocRepoEvents('file')
+const { isItemProcessing, getItemStatus } = useDocRepoEvents('file')
 
 // internal state
 const folderRef = ref<InstanceType<typeof Folder> | null>(null)
@@ -167,7 +177,6 @@ const onAddFiles = async () => {
     skipSizeCheck = true
   }
 
-  loading.value = true
   try {
     // Don't await - let documents be added to queue asynchronously
     // The UI will be updated via IPC events when processing completes
@@ -183,7 +192,6 @@ const onAddFiles = async () => {
     }
   } catch (error) {
     console.error('Error adding files:', error)
-    loading.value = false
   }
 }
 
@@ -191,7 +199,6 @@ const onAddFolder = async () => {
   if (!props.selectedRepo) return
   const folder = window.api.file.pickDirectory()
   if (!folder) return
-  loading.value = true
   try {
     // Don't await - let folder be added to queue asynchronously
     // The UI will be updated via IPC events when processing completes
@@ -204,7 +211,6 @@ const onAddFolder = async () => {
     })
   } catch (error) {
     console.error('Error adding folder:', error)
-    loading.value = false
   }
 }
 
@@ -217,12 +223,10 @@ const onDelDoc = (doc: DocumentSource) => {
     showCancelButton: true,
   }).then(async (result) => {
     if (result.isConfirmed) {
-      loading.value = true
       try {
         await window.api.docrepo.removeDocument(props.selectedRepo.uuid, doc.uuid)
       } catch (error) {
         console.error('Error removing document:', error)
-        loading.value = false
       }
     }
   })
@@ -250,6 +254,30 @@ const onCancelTask = async (doc: DocumentSource) => {
       console.error('Error cancelling task:', error)
     }
   }
+}
+
+const getStatusText = (doc: DocumentSource): string => {
+  const status = getItemStatus(doc.uuid)
+  if (!status) return t('docRepo.status.wip')
+
+  const stageLabels: Record<string, string> = {
+    parsing: t('docRepo.status.parsing'),
+    splitting: t('docRepo.status.splitting'),
+    embedding: t('docRepo.status.embedding'),
+    storing: t('docRepo.status.storing'),
+    completed: t('docRepo.status.done')
+  }
+
+  const stageText = stageLabels[status.stage] || t('docRepo.status.wip')
+  const progressText = `${Math.round(status.progress)}%`
+
+  if (status.totalItems && status.totalItems > 1) {
+    return `${stageText} (${status.processedItems || 0}/${status.totalItems}) - ${progressText}`
+  }
+  if (status.totalChunks && status.totalChunks > 0) {
+    return `${stageText} (${status.processedChunks || 0}/${status.totalChunks}) - ${progressText}`
+  }
+  return `${stageText} - ${progressText}`
 }
 
 </script>

@@ -17,7 +17,6 @@ import { SendPromptParams } from '@components/Prompt.vue'
 import useEventBus from '@composables/event_bus'
 import useEventListener from '@composables/event_listener'
 import useIpcListener from '@composables/ipc_listener'
-import { useChatGeneration } from '@composables/useChatGeneration'
 import Chat from '@models/chat'
 import Message from '@models/message'
 import Dialog from '@renderer/utils/dialog'
@@ -37,6 +36,8 @@ import { computed, nextTick, onMounted, PropType, provide, Ref, ref, watch } fro
 import AgentPicker from './AgentPicker.vue'
 import ChatEditor, { ChatEditorCallback } from './ChatEditor.vue'
 
+export type ChatSessionStatus = 'idle' | 'generating'
+
 export type SearchState = {
   filter: Ref<string|null>
   navigate: Ref<number>
@@ -45,6 +46,8 @@ export type SearchState = {
 
 export interface ChatSession {
   assistant: Assistant
+  abortController: AbortController | null
+  status: ChatSessionStatus
 }
 
 const { onBusEvent } = useEventBus()
@@ -54,23 +57,13 @@ const { onIpcEvent } = useIpcListener()
 // init stuff
 const tipsManager = useTipsManager(store)
 const llmManager = LlmFactory.manager(store.config)
-const chatGeneration = useChatGeneration()
-
-// provide chat generation controller for descendant components
-provide('chatGeneration', chatGeneration)
 
 // provide chunk for MessageList (scoped to this component tree)
-const latestChunk = computed<LlmChunk | null>(() => {
-  if (!chatGeneration.activeChatId.value) return null
-  return chatGeneration.getLatestChunk(chatGeneration.activeChatId.value)
-})
+const latestChunk = ref<LlmChunk | null>(null)
 provide('latestChunk', latestChunk)
 
 // provide generating state for Prompt component
-const isGenerating = computed<boolean>(() => {
-  if (!chatGeneration.activeChatId.value) return false
-  return chatGeneration.isGenerating(chatGeneration.activeChatId.value) || chatGeneration.isCanceling(chatGeneration.activeChatId.value)
-})
+const isGenerating = computed(() => activeSession.value?.status === 'generating')
 provide('isGenerating', isGenerating)
 
 // provide search state for sidebar, message list and message body
@@ -122,7 +115,7 @@ provide('chatActive', chatActive)
 
 // session management for parallel chats
 const sessions = ref<Record<string, ChatSession>>({})
-const activeSessionId = computed<string | null>(() => chatGeneration.activeChatId.value)
+const activeSessionId = ref<string | null>(null)
 
 // computed active session and assistant for template binding
 const activeSession = computed<ChatSession | null>(() => {
@@ -133,7 +126,17 @@ const assistant = computed(() => activeSession.value?.assistant ?? new Assistant
 
 // expose generating chat IDs for sidebar indicator
 const generatingChatIds = computed(() => {
-  return chatGeneration.getGeneratingChatIds(true)
+  const ids: string[] = []
+  for (const chatId in sessions.value) {
+    if (sessions.value[chatId].status === 'generating') {
+      ids.push(chatId)
+    }
+  }
+  // if only the active session is generating, no need for spinner (user sees streaming)
+  if (ids.length === 1 && ids[0] === activeSessionId.value) {
+    return []
+  }
+  return ids
 })
 
 const chatArea= ref<typeof ChatArea>(null)
@@ -154,17 +157,17 @@ const createSession = (chat: Chat): ChatSession => {
   newAssistant.setChat(chat)
   return {
     assistant: newAssistant,
+    abortController: null,
+    status: 'idle',
   }
 }
 
 const setActiveSession = (chatId: string, chat: Chat): ChatSession => {
   // cleanup old idle session if switching away
-  const oldActiveId = chatGeneration.activeChatId.value
-  if (oldActiveId && oldActiveId !== chatId) {
-    const oldSession = sessions.value[oldActiveId]
-    if (oldSession && chatGeneration.getStatus(oldActiveId) === 'idle') {
-      delete sessions.value[oldActiveId]
-      chatGeneration.cleanupGeneration(oldActiveId)
+  if (activeSessionId.value && activeSessionId.value !== chatId) {
+    const oldSession = sessions.value[activeSessionId.value]
+    if (oldSession?.status === 'idle') {
+      delete sessions.value[activeSessionId.value]
     }
   }
 
@@ -173,24 +176,26 @@ const setActiveSession = (chatId: string, chat: Chat): ChatSession => {
   if (!session) {
     session = createSession(chat)
     sessions.value[chatId] = session
-
-    chatGeneration.registerChat(chatId, {
-      chat,
-      chatId,
-      activeSessionId,
-      sessions,
-      clearDeepResearch: () => chatArea.value?.setDeepResearch(false),
-    })
   }
 
   // set active
-  chatGeneration.setActiveChat(chatId)
+  activeSessionId.value = chatId
   return session
 }
 
 const cleanupSession = (chatId: string) => {
-  chatGeneration.cleanupGeneration(chatId)
-  delete sessions.value[chatId]
+  const session = sessions.value[chatId]
+  if (session) {
+    session.abortController?.abort()
+    delete sessions.value[chatId]
+  }
+}
+
+const setSessionStatus = (chatId: string, status: ChatSessionStatus) => {
+  const session = sessions.value[chatId]
+  if (session) {
+    session.status = status
+  }
 }
 
 const onDeleteChatIpc = () => {
@@ -299,6 +304,7 @@ const onNewChat = async (payload?: any) => {
   chatArea.value?.setExpert(null)
   chatArea.value?.setDeepResearch(false)
   await nextTick()
+  latestChunk.value = null
   if (submit) {
     chatArea.value?.sendPrompt()
   }
@@ -322,6 +328,9 @@ const importChat = (chatData: any) => {
   // Load the chat via session
   setActiveSession(chat.uuid, chat)
   updateChatEngineModel()
+
+  // Emit event
+  latestChunk.value = null
 }
 
 const onNewChatInFolder = (folderId: string) => {
@@ -377,6 +386,9 @@ const updateChatEngineModel = () => {
 const onSelectChat = (chat: Chat) => {
   // switch to session for this chat (creates if needed, cleans up old idle session)
   setActiveSession(chat.uuid, chat)
+  nextTick(() => {
+    latestChunk.value = null
+  })
 }
 
 const onRenameChat = async (chat: Chat) => {
@@ -666,8 +678,9 @@ const onSendPrompt = async (params: SendPromptParams) => {
     return llmManager.isComputerUseModel(session.assistant.chat.engine, session.assistant.chat.model)
   }
 
-  // create abort controller for this session using generation controller
-  const abortController = chatGeneration.startGeneration(sessionChatId)
+  // create abort controller for this session
+  session.abortController = new AbortController()
+  setSessionStatus(sessionChatId, 'generating')
 
   // prompt
   const rc = await session.assistant.prompt(prompt, {
@@ -678,11 +691,13 @@ const onSendPrompt = async (params: SendPromptParams) => {
     expert: expert || null,
     skill: skill || null,
     execMode: execMode || 'prompt',
-    abortSignal: abortController.signal,
+    abortSignal: session.abortController.signal,
   }, (chunk) => {
 
-    // update chunk in generation controller
-    chatGeneration.updateChunk(sessionChatId, chunk)
+    // only emit chunk events for the active session
+    if (sessionChatId === activeSessionId.value) {
+      latestChunk.value = chunk
+    }
 
     // computer use
     if (isUsingComputer()) {
@@ -695,11 +710,11 @@ const onSendPrompt = async (params: SendPromptParams) => {
 
       // not very nice but gets the message list scrolling (only for active session)
       if (sessionChatId === activeSessionId.value) {
-        chatGeneration.updateChunk(sessionChatId, {
+        latestChunk.value = {
           type: 'content',
           text: '',
           done: false,
-        } as LlmChunkContent)
+        } as LlmChunkContent
       }
 
       // for computer use
@@ -707,8 +722,11 @@ const onSendPrompt = async (params: SendPromptParams) => {
         window.api.computer.start()
       }
 
-      // unified before generation handling
-      chatGeneration.beforeGeneration(sessionChatId)
+      // make sure the chat is part of history
+      if (!session.assistant.chat.temporary && !store.history.chats.find((c) => c.uuid === session.assistant.chat.uuid)) {
+        session.assistant.chat.initTitle()
+        store.addChat(session.assistant.chat)
+      }
 
     } else if (event === 'plugins_disabled') {
       tipsManager.showTip('pluginsDisabled')
@@ -722,8 +740,19 @@ const onSendPrompt = async (params: SendPromptParams) => {
     window.api.computer.close()
   }
 
-  // generation complete - unified cleanup via controller
-  chatGeneration.completeGeneration(sessionChatId, rc)
+  // done with deep research (only for active session)
+  if (rc === 'success' && sessionChatId === activeSessionId.value) {
+    chatArea.value?.setDeepResearch(false)
+  }
+
+  // generation complete - update status and cleanup if not active
+  setSessionStatus(sessionChatId, 'idle')
+  if (sessionChatId !== activeSessionId.value) {
+    delete sessions.value[sessionChatId]
+  }
+
+  // save
+  store.saveHistory()
 
 }
 
@@ -762,8 +791,9 @@ const runAgent = async (agent: Agent, values: Record<string, string>, a2aContext
   if (!session) return
   const sessionChatId = session.assistant.chat.uuid
 
-  // create abort controller for this session using generation controller
-  const abortController = chatGeneration.startGeneration(sessionChatId)
+  // create abort controller for this session
+  session.abortController = new AbortController()
+  setSessionStatus(sessionChatId, 'generating')
 
   // create executor for this agent
   const executor = createAgentExecutor(store.config, store.workspace.uuid, agent)
@@ -774,22 +804,25 @@ const runAgent = async (agent: Agent, values: Record<string, string>, a2aContext
     model: session.assistant.chat.model,
     chat: session.assistant.chat,
     a2aContext: a2aContext,
-    abortSignal: abortController.signal,
+    abortSignal: session.abortController.signal,
   }, async (event: GenerationEvent) => {
 
     if (event === 'before_generation') {
 
       // not very nice but gets the message list scrolling (only for active session)
       if (sessionChatId === activeSessionId.value) {
-        chatGeneration.updateChunk(sessionChatId, {
+        latestChunk.value = {
           type: 'content',
           text: '',
           done: false,
-        } as LlmChunkContent)
+        } as LlmChunkContent
       }
 
-      // unified before generation handling
-      chatGeneration.beforeGeneration(sessionChatId)
+      // make sure the chat is part of history
+      if (!session.assistant.chat.temporary && !store.history.chats.find((c) => c.uuid === session.assistant.chat.uuid)) {
+        session.assistant.chat.initTitle()
+        store.addChat(session.assistant.chat)
+      }
 
     } else if (event === 'before_title') {
       store.saveHistory()
@@ -797,8 +830,14 @@ const runAgent = async (agent: Agent, values: Record<string, string>, a2aContext
 
   })
 
-  // generation complete - unified cleanup via controller
-  chatGeneration.completeGeneration(sessionChatId, 'success')
+  // generation complete - update status and cleanup if not active
+  setSessionStatus(sessionChatId, 'idle')
+  if (sessionChatId !== activeSessionId.value) {
+    delete sessions.value[sessionChatId]
+  }
+
+  // save
+  store.saveHistory()
 
 }
 
@@ -811,11 +850,10 @@ const onRetryGeneration = async (message: Message) => {
   }
 
   // Get the last message before mutating (to avoid triggering Vue reactivity)
-  const lastMessage = assistant.value.chat.messages[index - 1]
+  const lastMessage = assistant.value.chat.messages[index-1]
 
-  // cleanup generation state before retry - onRetry handler will delete messages
-  const chatId = assistant.value.chat.uuid
-  chatGeneration.retryGeneration(chatId, message)
+  // now remove all messages after this one (including the one we're retrying)
+  assistant.value.chat.messages.splice(index-1)
 
   // depends if this is an agent response or not
   if (message.agentId) {
@@ -856,9 +894,8 @@ const onResendAfterEdit = async (payload: { message: Message, newContent: string
     return
   }
 
-  // cleanup generation state before resend - onResendAfterEdit handler will delete messages
-  const chatId = assistant.value.chat.uuid
-  chatGeneration.resendAfterEditGeneration(chatId, payload.message)
+  // Remove this message and all messages after it
+  assistant.value.chat.messages.splice(index)
 
   // Resend with the updated content
   if (payload.message.agentId) {
@@ -891,9 +928,7 @@ const onResendAfterEdit = async (payload: { message: Message, newContent: string
 }
 
 const onStopGeneration = async () => {
-  if (activeSessionId.value) {
-    chatGeneration.stopGeneration(activeSessionId.value)
-  }
+  activeSession.value?.abortController?.abort()
 }
 
 const onToggleSidebar = () => {
@@ -917,9 +952,9 @@ const onComputerUseMode = () => {
   message.uiOnly = true
   assistant.value.chat.addMessage(message)
 
-  if (activeSessionId.value) {
-    chatGeneration.updateChunk(activeSessionId.value, null)
-  }
+  nextTick(() => {
+    latestChunk.value = null
+  })
 }
 
 defineExpose({

@@ -2,7 +2,7 @@
 import { App } from 'electron'
 import fs from 'fs'
 import { Configuration } from 'types/config'
-import { AddDocumentOptions, DocRepoQueryResponseItem, SourceType } from 'types/rag'
+import { AddDocumentOptions, DocRepoQueryResponseItem, ProcessingProgress, SourceType } from 'types/rag'
 import defaultSettings from '@root/defaults/settings.json'
 import { loadSettings } from '../config'
 import * as file from '../file'
@@ -169,12 +169,17 @@ export default class DocumentBaseImpl {
     // log
     console.log(`[rag] Extracting text from [${source.type}] ${source.origin}`)
 
+    // parsing stage
+    opts?.onProgress?.({ stage: 'parsing', progress: 0 })
+
     // load the content
     const text = await loader.load(source.type, source.origin)
     if (!text) {
       console.log('[rag] Unable to load document', source.origin)
       throw new Error('Unable to load document')
     }
+
+    opts?.onProgress?.({ stage: 'parsing', progress: 100 })
 
     // check if cancelled after loading
     if (opts?.abortSignal?.aborted) {
@@ -198,18 +203,23 @@ export default class DocumentBaseImpl {
       }
     }
 
-    // now split
+    // splitting stage
     console.log(`[rag] Splitting document into chunks`)
+    opts?.onProgress?.({ stage: 'splitting', progress: 0 })
+
     const splitter = new Splitter(config)
     const chunks = await splitter.split(text, opts?.abortSignal)
+    const totalChunks = chunks.length
+
+    opts?.onProgress?.({ stage: 'splitting', progress: 100, totalChunks })
 
     // loose estimate of the batch size based on:
     // 1 token = 4 bytes
     // max tokens = 8192 (apply a 75% contingency)
     const batchSize = Math.min(EMBED_BATCH_SIZE, Math.floor(8192.0 * .75 / (splitter.chunkSize / 4.0)))
-    const batchCount = Math.ceil(chunks.length / batchSize)
+    const batchCount = Math.ceil(totalChunks / batchSize)
     const logInterval = Math.max(1, Math.floor(batchCount / 10))
-    console.log(`[rag] Embedding ${chunks.length} chunks into ${batchCount} batches`)
+    console.log(`[rag] Embedding ${totalChunks} chunks into ${batchCount} batches`)
 
     // we manage transactions for performance
     let transactionSize = 0
@@ -218,8 +228,13 @@ export default class DocumentBaseImpl {
     try {
       // now embed and store
       let batchIndex = 0
+      let processedChunks = 0
       const embedder = await Embedder.init(this.app, config, this.embeddingEngine, this.embeddingModel)
-      while (chunks.length > 0) {
+      
+      // create a copy of chunks since we'll be splicing
+      const chunksToProcess = [...chunks]
+      
+      while (chunksToProcess.length > 0) {
 
         // check if cancelled before each batch
         if (opts?.abortSignal?.aborted) {
@@ -228,13 +243,30 @@ export default class DocumentBaseImpl {
 
         // log
         if (++batchIndex % logInterval === 0) {
-          console.log(`[rag] Embedding batch ${batchIndex} of ${batchCount} (${chunks.length} chunks left)`)
+          console.log(`[rag] Embedding batch ${batchIndex} of ${batchCount} (${chunksToProcess.length} chunks left)`)
         }
 
+        // embedding stage
+        const embeddingProgress = Math.min(99, Math.floor((processedChunks / totalChunks) * 80) + 10)
+        opts?.onProgress?.({ 
+          stage: 'embedding', 
+          progress: embeddingProgress, 
+          totalChunks, 
+          processedChunks 
+        })
+
         // embed
-        const batch = chunks.splice(0, batchSize)
+        const batch = chunksToProcess.splice(0, batchSize)
         const embeddings = await embedder.embed(batch)
         //console.log('Embeddings', JSON.stringify(embeddings, null, 2))
+
+        // storing stage
+        opts?.onProgress?.({ 
+          stage: 'storing', 
+          progress: Math.min(99, Math.floor((processedChunks / totalChunks) * 15) + 90), 
+          totalChunks, 
+          processedChunks 
+        })
 
         // store each embedding as a document
         for (let i = 0; i < batch.length; i++) {
@@ -244,6 +276,7 @@ export default class DocumentBaseImpl {
             title: source.title,
             url: source.url
           })
+          processedChunks++
           if (++transactionSize === 1000) {
             await this.db.commitTransaction()
             await this.db.beginTransaction()
@@ -255,6 +288,14 @@ export default class DocumentBaseImpl {
 
       // finalize
       await this.db.commitTransaction()
+      
+      // completed stage
+      opts?.onProgress?.({ 
+        stage: 'completed', 
+        progress: 100, 
+        totalChunks, 
+        processedChunks: totalChunks 
+      })
     } catch (error) {
       // Cancel transaction on error or cancellation
       try {
@@ -288,6 +329,17 @@ export default class DocumentBaseImpl {
   ): Promise<void> {
     await this.connect()
 
+    const totalItems = childItems.length
+    let processedItems = 0
+
+    // Initial batch progress
+    opts?.onProgress?.({ 
+      stage: 'parsing', 
+      progress: 0, 
+      totalItems, 
+      processedItems: 0 
+    })
+
     let added = 0
     for (const item of childItems) {
       // Check if cancelled before processing each child
@@ -297,17 +349,85 @@ export default class DocumentBaseImpl {
 
       try {
         const doc = new DocumentSourceImpl(crypto.randomUUID(), item.type, item.origin)
+        
+        // Send child start event via progress callback with child info
+        opts?.onProgress?.({
+          stage: 'parsing',
+          progress: 0,
+          totalItems,
+          processedItems,
+          childUuid: doc.uuid,
+          childOrigin: doc.origin,
+          childType: doc.type,
+          childTitle: doc.title
+        })
+        
+        // Create a progress callback that combines child progress with batch progress
+        const childProgressCallback = (childProgress: ProcessingProgress) => {
+          // Calculate overall batch progress:
+          // - Base progress: (processedItems / totalItems) * 100
+          // - Current item contribution: (childProgress.progress / 100) * (100 / totalItems)
+          const baseProgress = (processedItems / totalItems) * 100
+          const itemContribution = (childProgress.progress / 100) * (100 / totalItems)
+          const overallProgress = Math.min(99, baseProgress + itemContribution)
+
+          // Send parent progress
+          opts?.onProgress?.({
+            stage: childProgress.stage,
+            progress: overallProgress,
+            totalChunks: childProgress.totalChunks,
+            processedChunks: childProgress.processedChunks,
+            totalItems,
+            processedItems
+          })
+          
+          // Also send individual child progress with child info
+          opts?.onProgress?.({
+            stage: childProgress.stage,
+            progress: childProgress.progress,
+            totalChunks: childProgress.totalChunks,
+            processedChunks: childProgress.processedChunks,
+            childUuid: doc.uuid,
+            childOrigin: doc.origin,
+            childType: doc.type,
+            childTitle: doc.title
+          })
+        }
+
         // Don't pass callback to addDocument - we control callback frequency here
-        await this.addDocument(doc, {... opts, callback: undefined })
+        await this.addDocument(doc, {
+          ...opts, 
+          callback: undefined,
+          onProgress: childProgressCallback
+        })
         source.items.push(doc)
+        processedItems++
+
+        // Update batch progress after each item completes
+        opts?.onProgress?.({
+          stage: 'embedding',
+          progress: Math.min(99, (processedItems / totalItems) * 100),
+          totalItems,
+          processedItems
+        })
 
         if ((++added) % ADD_COMMIT_EVERY === 0) {
           opts?.callback?.()
         }
       } catch (error) {
         console.error('Error adding child document', item.origin, error)
+        processedItems++
       }
     }
+
+    // Final batch progress
+    opts?.onProgress?.({
+      stage: 'completed',
+      progress: 100,
+      totalItems,
+      processedItems
+    })
+
     opts?.callback?.()
   }
 

@@ -188,10 +188,10 @@ test('onStopGeneration aborts the controller', async () => {
   const wrapper: VueWrapper<any> = mount(ChatScreen, { ...stubTeleport })
   await wrapper.vm.$nextTick()
 
-  // Start generation (creates abort controller)
-  const sessionId = wrapper.vm.activeSessionId
-  wrapper.vm.chatGeneration.startGeneration(sessionId)
-  const abortSpy = vi.spyOn(wrapper.vm.chatGeneration.getAbortController(sessionId), 'abort')
+  // Get the active session and set up an abort controller
+  const session = wrapper.vm.activeSession
+  session.abortController = new AbortController()
+  const abortSpy = vi.spyOn(session.abortController, 'abort')
 
   // Trigger stop
   await wrapper.vm.onStopGeneration()
@@ -431,7 +431,7 @@ test('Creates session on mount', async () => {
   // Should have an active session
   expect(wrapper.vm.activeSessionId).not.toBeNull()
   expect(wrapper.vm.activeSession).not.toBeNull()
-  expect(wrapper.vm.chatGeneration.getStatus(wrapper.vm.activeSessionId)).toBe('idle')
+  expect(wrapper.vm.activeSession.status).toBe('idle')
 })
 
 test('Creates new session on new chat', async () => {
@@ -483,9 +483,8 @@ test('generatingChatIds returns empty when only active session is generating', a
   const wrapper: VueWrapper<any> = mount(ChatScreen, { ...stubTeleport })
   await wrapper.vm.$nextTick()
 
-  // Set active session to generating using chatGeneration controller
-  const sessionId = wrapper.vm.activeSessionId
-  wrapper.vm.chatGeneration.startGeneration(sessionId)
+  // Set active session to generating
+  wrapper.vm.activeSession.status = 'generating'
 
   // Should return empty array (user already sees streaming)
   expect(wrapper.vm.generatingChatIds).toEqual([])
@@ -497,8 +496,8 @@ test('generatingChatIds returns ids when background session is generating', asyn
 
   const firstSessionId = wrapper.vm.activeSessionId
 
-  // Set first session to generating using chatGeneration controller
-  wrapper.vm.chatGeneration.startGeneration(firstSessionId)
+  // Set first session to generating
+  wrapper.vm.sessions[firstSessionId].status = 'generating'
 
   // Create new chat (switch away)
   await wrapper.vm.newChat()
@@ -507,15 +506,29 @@ test('generatingChatIds returns ids when background session is generating', asyn
   expect(wrapper.vm.generatingChatIds).toContain(firstSessionId)
 })
 
-test('cleanupSession aborts and removes session', async () => {
+test('setSessionStatus updates session status', async () => {
   const wrapper: VueWrapper<any> = mount(ChatScreen, { ...stubTeleport })
   await wrapper.vm.$nextTick()
 
   const sessionId = wrapper.vm.activeSessionId
 
-  // Start generation to create abort controller
-  wrapper.vm.chatGeneration.startGeneration(sessionId)
-  const abortSpy = vi.spyOn(wrapper.vm.chatGeneration.getAbortController(sessionId), 'abort')
+  wrapper.vm.setSessionStatus(sessionId, 'generating')
+  expect(wrapper.vm.sessions[sessionId].status).toBe('generating')
+
+  wrapper.vm.setSessionStatus(sessionId, 'idle')
+  expect(wrapper.vm.sessions[sessionId].status).toBe('idle')
+})
+
+test('cleanupSession aborts and removes session', async () => {
+  const wrapper: VueWrapper<any> = mount(ChatScreen, { ...stubTeleport })
+  await wrapper.vm.$nextTick()
+
+  const sessionId = wrapper.vm.activeSessionId
+  const session = wrapper.vm.sessions[sessionId]
+
+  // Set up abort controller
+  session.abortController = new AbortController()
+  const abortSpy = vi.spyOn(session.abortController, 'abort')
 
   // Cleanup
   wrapper.vm.cleanupSession(sessionId)
