@@ -7,7 +7,6 @@
       <div class="title">{{ t('settings.tabs.sidebar') }}</div>
     </header>
     <main class="sliding-root" :class="{ visible: !edited }">
-      <WorkspaceSelector ref="workspaceSelector" />
       <div class="title">{{ t('sidebar.features.title') }}</div>
       <SidebarFeatures @save="saveWorkspace" />
       <div class="title">{{ t('webapps.title') }}</div>
@@ -24,27 +23,14 @@
 import SidebarFeatures from '@components/SidebarFeatures.vue'
 import WebAppEditor from '@components/WebAppEditor.vue'
 import WebAppsList from '@components/WebAppsList.vue'
-import WorkspaceSelector from '@components/WorkspaceSelector.vue'
-import useIpcListener from '@composables/ipc_listener'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { WebApp } from 'types/workspace'
-import { onMounted, onBeforeUnmount, ref } from 'vue'
-
-const { onIpcEvent } = useIpcListener()
+import { ref } from 'vue'
 
 const list = ref(null)
-const workspaceSelector = ref(null)
 const selected = ref<WebApp | null>(null)
 const edited = ref<WebApp | null>(null)
-
-const onWorkspaceSwitched = () => {
-  edited.value = null
-  selected.value = null
-  store.setSettingsEditState('sidebarWebapp', false)
-  load()
-  workspaceSelector.value?.load()
-}
 
 const onCreate = (current: WebApp) => {
   selected.value = current
@@ -54,20 +40,17 @@ const onCreate = (current: WebApp) => {
     url: 'https://',
     enabled: true
   } as any
-  store.setSettingsEditState('sidebarWebapp', true)
 }
 
 const onEdit = (webapp: WebApp | null) => {
   selected.value = null
   edited.value = webapp
-  store.setSettingsEditState('sidebarWebapp', true)
 }
 
 const onWebappModified = (payload: WebApp | null) => {
   // Cancel
   if (!payload) {
     edited.value = null
-    store.setSettingsEditState('sidebarWebapp', false)
     return
   }
 
@@ -106,7 +89,6 @@ const onWebappModified = (payload: WebApp | null) => {
 
   // Done
   edited.value = null
-  store.setSettingsEditState('sidebarWebapp', false)
   saveWorkspace()
   load()
 }
@@ -118,14 +100,6 @@ const saveWorkspace = () => {
 const load = () => {
   list.value?.load()
 }
-
-onMounted(() => {
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
-})
-
-onBeforeUnmount(() => {
-  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
-})
 
 defineExpose({ load })
 

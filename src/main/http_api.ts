@@ -11,6 +11,7 @@ import { HttpServer } from './http_server'
 import { isHttpEndpointsEnabled, parseParams, sendError, sendJson } from './http_utils'
 import { LlmContext } from './llm_utils'
 import Mcp from './mcp'
+import { executeQuickEntryByPath } from './quick_entry'
 import DocumentRepository from './rag/docrepo'
 
 /**
@@ -265,6 +266,43 @@ export function installApiEndpoints(httpServer: HttpServer, app: App, mcp: Mcp, 
       sendJson(res, { chatId: chat.uuid })
     } catch (error) {
       console.error('[http] Error in /api/conversations:', error)
+      sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
+    }
+  })
+
+  // GET /api/open - List available quick entry HTTP paths
+  httpServer.register('/api/open', async (_req, res) => {
+    if (!isHttpEndpointsEnabled(app, res)) return
+    try {
+      const settings = config.loadSettings(app)
+      const entries = (settings.quickEntries || [])
+        .filter((e: any) => e.showInHttp && e.httpPath)
+        .map((e: any) => ({ id: e.id, label: e.label, path: e.httpPath, target: e.target, view: e.view }))
+      sendJson(res, { entries })
+    } catch (error) {
+      console.error('[http] Error in /api/open:', error)
+      sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
+    }
+  })
+
+  // GET /api/open/* - Execute a quick entry by HTTP path
+  httpServer.register('/api/open/*', async (_req, res, parsedUrl) => {
+    if (!isHttpEndpointsEnabled(app, res)) return
+    try {
+      const pathParts = parsedUrl.pathname.split('/')
+      const httpPath = pathParts.slice(3).join('/')
+      if (!httpPath) {
+        sendError(res, 'Path parameter is required', 400)
+        return
+      }
+      const found = executeQuickEntryByPath(app, httpPath)
+      if (!found) {
+        sendError(res, `No quick entry found for path '${httpPath}'`, 404)
+        return
+      }
+      sendJson(res, { success: true, path: httpPath })
+    } catch (error) {
+      console.error('[http] Error in /api/open/*:', error)
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
     }
   })

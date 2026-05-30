@@ -541,5 +541,101 @@
     "mcpServersExtra": {},
     "smitheryApiKey": ""
   },
-  "mcpServers": {}
+  "mcpServers": {},
+  "quickEntries": [
+    {
+      "id": "main-window",
+      "label": "Main Window",
+      "target": "mainView",
+      "view": "chat",
+      "showInTray": true,
+      "showInHttp": true,
+      "httpPath": "chat",
+      "shortcut": { "type": "electron", "key": "Space", "ctrl": true }
+    },
+    {
+      "id": "quick-prompt",
+      "label": "Quick Prompt",
+      "target": "promptAnywhere",
+      "showInTray": true,
+      "showInHttp": true,
+      "httpPath": "prompt",
+      "shortcut": { "type": "electron", "key": "P", "shift": true, "meta": true }
+    },
+    {
+      "id": "ai-command",
+      "label": "AI Command",
+      "target": "aiCommand",
+      "showInTray": true,
+      "showInHttp": false,
+      "shortcut": { "type": "electron", "key": "Space", "alt": true, "ctrl": true }
+    },
+    {
+      "id": "scratchpad",
+      "label": "Scratchpad",
+      "target": "mainView",
+      "view": "scratchpad",
+      "showInTray": true,
+      "showInHttp": true,
+      "httpPath": "scratchpad",
+      "shortcut": { "type": "electron", "key": "N", "meta": true, "alt": true }
+    },
+    {
+      "id": "studio",
+      "label": "Design Studio",
+      "target": "studio",
+      "showInTray": true,
+      "showInHttp": true,
+      "httpPath": "studio"
+    },
+    {
+      "id": "audio-booth",
+      "label": "Audio Booth",
+      "target": "audioBooth",
+      "showInTray": true,
+      "showInHttp": true,
+      "httpPath": "audiobooth",
+      "shortcut": { "type": "electron", "key": "Space", "shift": true, "ctrl": true, "alt": true }
+    },
+    {
+      "id": "voice-mode",
+      "label": "Voice Mode",
+      "target": "realtime",
+      "showInTray": true,
+      "showInHttp": true,
+      "httpPath": "realtime"
+    },
+    {
+      "id": "dictation",
+      "label": "Dictation",
+      "target": "dictation",
+      "showInTray": true,
+      "showInHttp": false
+    },
+    {
+      "id": "read-aloud",
+      "label": "Read Aloud",
+      "target": "readAloud",
+      "showInTray": true,
+      "showInHttp": false,
+      "shortcut": { "type": "electron", "key": "Space", "alt": true, "shift": false, "ctrl": true, "meta": true }
+    },
+    {
+      "id": "docrepos",
+      "label": "Knowledge Bases",
+      "target": "mainView",
+      "view": "docrepos",
+      "showInTray": false,
+      "showInHttp": true,
+      "httpPath": "docrepos"
+    },
+    {
+      "id": "agents",
+      "label": "Agent Forge",
+      "target": "forge",
+      "showInTray": false,
+      "showInHttp": true,
+      "httpPath": "agents"
+    }
+  ]
 }

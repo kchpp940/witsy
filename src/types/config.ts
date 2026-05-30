@@ -1,9 +1,25 @@
 
 import { ChatModel, EngineCreateOpts, Model, LlmModelOpts } from 'multi-llm-ts'
-import { CustomInstruction, DesignStudioMediaType, Shortcut, strDict, TTSVoice } from './index'
+import { CustomInstruction, DesignStudioMediaType, MainWindowMode, Shortcut, strDict, TTSVoice } from './index'
 import { PluginConfig } from '../renderer/services/plugins/plugin'
 import { McpClaudeServer, McpServer, McpServerState, McpOAuthConfig } from './mcp'
 import { ToolSelection } from './llm'
+
+export type QuickEntryTarget = 'mainWindow' | 'promptAnywhere' | 'aiCommand' | 'readAloud' | 'dictation' | 'studio' | 'audioBooth' | 'realtime' | 'forge' | 'mainView'
+
+export type QuickEntry = {
+  id: string
+  label: string
+  target: QuickEntryTarget
+  view?: MainWindowMode
+  params?: strDict
+  shortcut?: Shortcut
+  showInTray: boolean
+  showInHttp: boolean
+  httpPath?: string
+}
+
+export type QuickEntriesConfig = QuickEntry[]
 
 export type Configuration = {
   workspaceId: string
@@ -27,6 +43,7 @@ export type Configuration = {
   realtime: RealtimeConfig
   mcp: McpConfig
   mcpServers: Record<string, McpClaudeServer>
+  quickEntries: QuickEntriesConfig
   features?: Record<string, any>
   migrations?: string[]
 }

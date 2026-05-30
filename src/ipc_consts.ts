@@ -149,6 +149,19 @@ export const CLIPBOARD = {
   WRITE_IMAGE: 'clipboard-write-image',
 } as const;
 
+export const TRAY = {
+  REFRESH_MENU: 'tray-refresh-menu',
+} as const;
+
+export const QUICK_ENTRY = {
+  LIST: 'quick-entry-list',
+  EXECUTE: 'quick-entry-execute',
+  EXECUTE_BY_ID: 'quick-entry-execute-by-id',
+  VALIDATE: 'quick-entry-validate',
+  NORMALIZE: 'quick-entry-normalize',
+  NORMALIZE_ALL: 'quick-entry-normalize-all',
+} as const;
+
 export const SHORTCUTS = {
   REGISTER: 'shortcuts-register',
   UNREGISTER: 'shortcuts-unregister',

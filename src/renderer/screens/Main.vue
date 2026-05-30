@@ -167,8 +167,11 @@ onMounted(() => {
 
 })
 
-const processQueryParams = (params: anyDict) => {
+const processQueryParams = async (params: anyDict) => {
   console.log('[main] processing query params', JSON.stringify(params))
+  if (params.workspaceId && params.workspaceId !== store.config.workspaceId) {
+    await store.activateWorkspace(params.workspaceId)
+  }
   if (params.view) {
 
     // switch and save params

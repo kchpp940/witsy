@@ -19,7 +19,7 @@
 <script setup lang="ts">
 
 import { v4 as uuidv4 } from 'uuid'
-import { onBeforeUnmount, onMounted, ref, toRaw } from 'vue'
+import { ref, toRaw } from 'vue'
 import ExpertEditor from '@components/ExpertEditor.vue'
 import ExpertsList from '@components/ExpertsList.vue'
 import { newExpert } from '@services/experts'
@@ -32,22 +32,13 @@ const editor = ref(null)
 const selected = ref<Expert>(null)
 const edited = ref<Expert>(null)
 
-const onWorkspaceSwitched = () => {
-  edited.value = null
-  selected.value = null
-  store.setSettingsEditState('experts', false)
-  load()
-}
-
 const onCreate = () => {
   edited.value =  newExpert()
-  store.setSettingsEditState('experts', true)
 }
 
 const onEdit = (expert: Expert) => {
   selected.value = null
   edited.value = expert
-  store.setSettingsEditState('experts', true)
 }
 
 const onExpertModified = (payload: Expert) => {
@@ -55,7 +46,6 @@ const onExpertModified = (payload: Expert) => {
   // cancel
   if (!payload) {
     edited.value = null
-    store.setSettingsEditState('experts', false)
     return
   }
   
@@ -102,7 +92,6 @@ const onExpertModified = (payload: Expert) => {
 
   // done
   edited.value = null
-  store.setSettingsEditState('experts', false)
   window.api.experts.save(store.workspace.uuid, toRaw(store.experts))
   load()
 }
@@ -110,14 +99,6 @@ const onExpertModified = (payload: Expert) => {
 const load = () => {
   list.value.load()
 }
-
-onMounted(() => {
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
-})
-
-onBeforeUnmount(() => {
-  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
-})
 
 defineExpose({ load })
 

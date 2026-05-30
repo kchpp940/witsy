@@ -3137,6 +3137,26 @@
         "title": "YouTube"
       }
     },
+    "quickEntries": {
+      "title": "Quick Entries",
+      "label": "Label",
+      "target": "Target",
+      "view": "View",
+      "workspace": "Workspace",
+      "shortcut": "Shortcut",
+      "showInTray": "Tray menu",
+      "showInHttp": "HTTP API",
+      "httpPath": "HTTP path",
+      "add": "Add Entry",
+      "error": {
+        "title": "Configuration Errors",
+        "noLabel": "Entry #{index} is missing a label",
+        "noView": "Entry '{label}' (mainView target) is missing a view",
+        "noHttpPath": "Entry '{label}' has HTTP API enabled but no HTTP path",
+        "duplicateHttpPath": "Duplicate HTTP path '{path}' in entries: #{indices}",
+        "duplicateShortcut": "Duplicate shortcut '{key}' in entries: #{indices}"
+      }
+    },
     "shortcuts": {
       "aiCommands": "@:{'tray.menu.runAiCommand'}",
       "aiCommandsUsage": "Usage: Highlight your text, press keyboard shortcut then choose an Al command",
@@ -3163,6 +3183,7 @@
       "llm": "LLM",
       "models": "Models",
       "plugins": "Plugins",
+      "quickEntries": "Quick Entries",
       "shortcuts": "Shortcuts",
       "sidebar": "Sidebar",
       "skills": "Skills",
@@ -3352,64 +3373,6 @@
       "darwin": "You can activate @:{'common.appName'} from the fountain pen icon in the menu bar.",
       "linux": "You can activate @:{'common.appName'} from the fountain pen icon in the menu bar.",
       "win32": "You can activate @:{'common.appName'} from the fountain pen icon in the system tray."
-    }
-  },
-  "workspace": {
-    "create": {
-      "description": "Enter a name for the new workspace.",
-      "placeholder": "Workspace name",
-      "title": "Create New Workspace",
-      "validation": {
-        "required": "Workspace name is required"
-      }
-    },
-    "delete": {
-      "description": "Are you sure you want to delete workspace \"{name}\"? This action cannot be undone.",
-      "title": "Delete Workspace"
-    },
-    "selector": {
-      "create": "New Workspace",
-      "delete": "Delete",
-      "label": "Current Workspace"
-    },
-    "switch": {
-      "confirm": "Switch Workspace",
-      "description": "You are about to switch workspaces. The following items from your current workspace will no longer be available:",
-      "pending": {
-        "agents": "Active agents",
-        "chats": "Unsaved chats and conversation history",
-        "docRepos": "Knowledge bases and document repositories",
-        "settings": "Unsaved settings changes",
-        "webapps": "Active web applications"
-      },
-      "pendingDetail": {
-        "agent": "currently bound to chat",
-        "chat": "will be lost",
-        "docrepo": "attached to chat",
-        "settings": "unsaved changes",
-        "webapp": "used in chat"
-      },
-      "settingsLabel": {
-        "agents": "Agents",
-        "commands": "Commands",
-        "engines": "Models & Engines",
-        "experts": "Experts",
-        "features": "Features",
-        "general": "General",
-        "plugins": "Plugins",
-        "webapp": "Web Apps"
-      },
-      "unnamedChat": "Untitled chat",
-      "moreChats": "...and {count} more",
-      "title": "Switch Workspace",
-      "warning": "Note: Chat history, agents, knowledge bases, and settings are workspace-specific and will not be carried over."
-    },
-    "migration": {
-      "title": "Reference Migration",
-      "autoMatch": "→ Auto-bind to \"{name}\"",
-      "noMatch": "No match found in target workspace",
-      "keepRefs": "Switch & Keep References",
-      "discardRefs": "Switch & Discard References"
     }
   },
   "webapps": {

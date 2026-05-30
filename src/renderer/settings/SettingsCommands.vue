@@ -19,7 +19,7 @@
 <script setup lang="ts">
 
 import { v4 as uuidv4 } from 'uuid'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import CommandEditor from '@components/CommandEditor.vue'
 import CommandsList from '@components/CommandsList.vue'
 import { newCommand, saveCommands } from '@services/commands'
@@ -32,22 +32,13 @@ const editor = ref(null)
 const selected = ref<Command>(null)
 const edited = ref<Command>(null)
 
-const onWorkspaceSwitched = () => {
-  edited.value = null
-  selected.value = null
-  store.setSettingsEditState('commands', false)
-  load()
-}
-
 const onCreate = () => {
   edited.value = newCommand()
-  store.setSettingsEditState('commands', true)
 }
 
 const onEdit = (command: Command) => {
   selected.value = null
   edited.value = command
-  store.setSettingsEditState('commands', true)
 }
 
 const onCommandModified = (payload: Command) => {
@@ -55,7 +46,6 @@ const onCommandModified = (payload: Command) => {
   // cancel
   if (!payload) {
     edited.value = null
-    store.setSettingsEditState('commands', false)
     return
   }
 
@@ -103,7 +93,6 @@ const onCommandModified = (payload: Command) => {
 
   // done
   edited.value = null
-  store.setSettingsEditState('commands', false)
   saveCommands()
   load()
 
@@ -112,14 +101,6 @@ const onCommandModified = (payload: Command) => {
 const load = () => {
   list.value.load()
 }
-
-onMounted(() => {
-  store.addListener('workspaceSwitched', onWorkspaceSwitched)
-})
-
-onBeforeUnmount(() => {
-  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
-})
 
 defineExpose({ load })
 
