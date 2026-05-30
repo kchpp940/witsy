@@ -2123,34 +2123,6 @@
       "title": "Test {name} MCP Server Tools",
       "tryAgain": "Try Again"
     },
-    "healthCenter": {
-      "title": "MCP Health Center",
-      "allHealthy": "All systems healthy",
-      "hasIssues": "Some issues detected",
-      "serversCount": "No servers|1 server|{count} servers",
-      "totalFailures": "No failures|1 failure|{count} failures",
-      "toolCount": "No tools|1 tool|{count} tools",
-      "lastConnected": "Last connected: {time}",
-      "recentFailures": "No failures|1 failure|{count} failures",
-      "recentFailuresTitle": "Recent Tool Call Failures",
-      "recentChanges": "Recent Tool Changes",
-      "restart": "Restart",
-      "reauthorize": "Reauthorize",
-      "reauthorizing": "Authorizing...",
-      "clearFailures": "Clear Failures",
-      "clear": "Clear",
-      "statusConnected": "Connected",
-      "statusConnecting": "Connecting",
-      "statusDisconnected": "Disconnected",
-      "statusError": "Error",
-      "oauthAuthorized": "Authorized",
-      "oauthExpired": "Expired",
-      "oauthUnauthorized": "Unauthorized",
-      "oauthUnknown": "No OAuth",
-      "justNow": "just now",
-      "minutesAgo": "{count}m ago",
-      "hoursAgo": "{count}h ago"
-    },
     "tooltips": {
       "deleteServer": "Delete server",
       "editServer": "Edit server",
@@ -2249,12 +2221,9 @@
       "show": "Show reasoning"
     },
     "toolCall": {
-      "call": "Calling {name}",
-      "error": "Error",
+      "call": "Tool call: {name}",
       "params": "Parameters",
-      "results": "Results",
-      "checkHealthCenter": "Check MCP Health Center for details",
-      "openHealthCenter": "Open Health Center"
+      "results": "Results"
     },
     "toolGroup": {
       "summary": "1 tool call|{count} tool calls"
@@ -3383,6 +3352,64 @@
       "darwin": "You can activate @:{'common.appName'} from the fountain pen icon in the menu bar.",
       "linux": "You can activate @:{'common.appName'} from the fountain pen icon in the menu bar.",
       "win32": "You can activate @:{'common.appName'} from the fountain pen icon in the system tray."
+    }
+  },
+  "workspace": {
+    "create": {
+      "description": "Enter a name for the new workspace.",
+      "placeholder": "Workspace name",
+      "title": "Create New Workspace",
+      "validation": {
+        "required": "Workspace name is required"
+      }
+    },
+    "delete": {
+      "description": "Are you sure you want to delete workspace \"{name}\"? This action cannot be undone.",
+      "title": "Delete Workspace"
+    },
+    "selector": {
+      "create": "New Workspace",
+      "delete": "Delete",
+      "label": "Current Workspace"
+    },
+    "switch": {
+      "confirm": "Switch Workspace",
+      "description": "You are about to switch workspaces. The following items from your current workspace will no longer be available:",
+      "pending": {
+        "agents": "Active agents",
+        "chats": "Unsaved chats and conversation history",
+        "docRepos": "Knowledge bases and document repositories",
+        "settings": "Unsaved settings changes",
+        "webapps": "Active web applications"
+      },
+      "pendingDetail": {
+        "agent": "currently bound to chat",
+        "chat": "will be lost",
+        "docrepo": "attached to chat",
+        "settings": "unsaved changes",
+        "webapp": "used in chat"
+      },
+      "settingsLabel": {
+        "agents": "Agents",
+        "commands": "Commands",
+        "engines": "Models & Engines",
+        "experts": "Experts",
+        "features": "Features",
+        "general": "General",
+        "plugins": "Plugins",
+        "webapp": "Web Apps"
+      },
+      "unnamedChat": "Untitled chat",
+      "moreChats": "...and {count} more",
+      "title": "Switch Workspace",
+      "warning": "Note: Chat history, agents, knowledge bases, and settings are workspace-specific and will not be carried over."
+    },
+    "migration": {
+      "title": "Reference Migration",
+      "autoMatch": "→ Auto-bind to \"{name}\"",
+      "noMatch": "No match found in target workspace",
+      "keepRefs": "Switch & Keep References",
+      "discardRefs": "Switch & Discard References"
     }
   },
   "webapps": {

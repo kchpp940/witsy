@@ -210,9 +210,6 @@ export const MCP = {
   DETECT_OAUTH: 'mcp-detect-oauth',
   START_OAUTH_FLOW: 'mcp-start-oauth-flow',
   COMPLETE_OAUTH_FLOW: 'mcp-complete-oauth-flow',
-  GET_HEALTH_STATUS: 'mcp-get-health-status',
-  CLEAR_SERVER_FAILURES: 'mcp-clear-server-failures',
-  CLEAR_TOOL_CHANGES: 'mcp-clear-tool-changes',
 } as const;
 
 export const SCRATCHPAD = {
@@ -370,7 +367,6 @@ export type IpcSignal =
   | 'agent-run-update'            // Agent run status update
   // MCP
   | 'mcp-servers-updated'         // MCP servers list changed
-  | 'mcp-health-updated'          // MCP health status updated
   // Ollama
   | 'ollama-download-progress'    // Ollama model download progress
   | 'ollama-download-complete'    // Ollama model download complete

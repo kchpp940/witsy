@@ -252,9 +252,6 @@ contextBridge.exposeInMainWorld(
       detectOAuth: (type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.DETECT_OAUTH, { type, url, headers }) },
       startOAuthFlow: (type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string> => { return ipcRenderer.invoke(IPC.MCP.START_OAUTH_FLOW, JSON.stringify({ type, url, clientMetadata, clientCredentials })) },
       completeOAuthFlow: (serverUuid: string, authCode: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.COMPLETE_OAUTH_FLOW, JSON.stringify({ serverUuid, authCode })) },
-      getHealthStatus: (): any => { return ipcRenderer.sendSync(IPC.MCP.GET_HEALTH_STATUS) },
-      clearServerFailures: (uuid: string): Promise<void> => { return ipcRenderer.invoke(IPC.MCP.CLEAR_SERVER_FAILURES, uuid) },
-      clearToolChanges: (uuid: string): Promise<void> => { return ipcRenderer.invoke(IPC.MCP.CLEAR_TOOL_CHANGES, uuid) },
     },
     scratchpad: {
       create: (workspaceId: string, text: string): string => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.CREATE, { workspaceId, text }) },

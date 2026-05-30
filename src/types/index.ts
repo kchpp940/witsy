@@ -6,7 +6,7 @@ import { Configuration } from './config'
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './file'
 import { ListDirectoryResponse } from './filesystem'
 import { ToolSelection } from './llm'
-import { McpHealthStatus, McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
+import { McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
 import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './rag'
 import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from './skills'
 import { Workspace, WorkspaceHeader } from './workspace'
@@ -206,6 +206,66 @@ export type TranscribeState = {
   transcription: string
 }
 
+export type ActiveChatBinding = {
+  chatId: string | null
+  agentId: string | null
+  agentName: string | null
+  docrepoIds: string[]
+  docrepoNames: string[]
+  hasWebappTools: boolean
+  webappNames: string[]
+}
+
+export type SettingsEditState = {
+  sidebarWebapp: boolean
+  experts: boolean
+  commands: boolean
+  agents: boolean
+  engines: boolean
+  general: boolean
+  plugins: boolean
+  features: boolean
+  about: boolean
+}
+
+export type WorkspaceSwitchPendingItem = {
+  type: 'chat' | 'agent' | 'docrepo' | 'webapp' | 'settings'
+  name: string
+  detail?: string
+}
+
+export type WorkspaceSwitchState = {
+  hasPendingItems: boolean
+  pendingItems: WorkspaceSwitchPendingItem[]
+  hasUnsavedChat: boolean
+  hasActiveAgents: boolean
+  hasActiveDocRepos: boolean
+  hasActiveWebapps: boolean
+  hasUnsavedSettings: boolean
+}
+
+export type MigratableItemType = 'agent' | 'docrepo' | 'webapp'
+
+export type MigrateAction = 'auto' | 'keep' | 'discard'
+
+export type MigratableItem = {
+  type: MigratableItemType
+  sourceId: string
+  sourceName: string
+  targetId?: string
+  targetName?: string
+  hasMatch: boolean
+  action: MigrateAction
+  willBeDiscarded: boolean
+}
+
+export type WorkspaceMigrationPlan = {
+  items: MigratableItem[]
+  hasMigratableItems: boolean
+  hasAutoMatches: boolean
+  hasKeepCandidates: boolean
+}
+
 export type StoreEvent = 'workspaceSwitched'
 
 export interface Store {
@@ -221,6 +281,9 @@ export interface Store {
   rootFolder: Folder
 
   transcribeState: TranscribeState
+  activeChatBinding: ActiveChatBinding
+  settingsEditState: SettingsEditState
+  lastMigrationPlan: WorkspaceMigrationPlan | null
 
   listeners: Record<string, CallableFunction[]>
   addListener: (event: StoreEvent, listener: CallableFunction) => void
@@ -243,7 +306,15 @@ export interface Store {
   addQuickPrompt(prompt: string): void
   // addPadPrompt(prompt: string): void
   // mergeHistory(chats: any[]): void
-  activateWorkspace(workspaceId: string): void
+  updateActiveChatBinding(chatId: string | null): void
+  setSettingsEditState(key: keyof SettingsEditState, value: boolean): void
+  checkWorkspaceSwitchState(): WorkspaceSwitchState
+  buildMigrationPlan(targetWorkspaceId: string): WorkspaceMigrationPlan
+  applyMigration(migrationPlan: WorkspaceMigrationPlan, targetWorkspaceId: string): void
+  confirmWorkspaceSwitch(targetWorkspaceId: string): Promise<{ confirmed: boolean; migrationPlan: WorkspaceMigrationPlan | null }>
+  activateWorkspace(workspaceId: string): Promise<boolean>
+  resetWorkspaceSwitchState(): void
+  getMigratedId(type: MigratableItemType, sourceId: string): { targetId: string | null; discarded: boolean; hasMatch: boolean }
   dump?(): void
 }
 
@@ -557,9 +628,6 @@ declare global {
         detectOAuth(type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any>
         startOAuthFlow(type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string>
         completeOAuthFlow(serverUuid: string, authCode: string): Promise<boolean>
-        getHealthStatus(): McpHealthStatus
-        clearServerFailures(uuid: string): Promise<void>
-        clearToolChanges(uuid: string): Promise<void>
       }
       scratchpad: {
         create(workspaceId: string, text: string): string

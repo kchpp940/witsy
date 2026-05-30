@@ -32,7 +32,7 @@ import { store } from '@services/store'
 import { LlmChunk, LlmChunkContent } from 'multi-llm-ts'
 import { A2APromptOpts, Agent } from 'types/agents'
 import { strDict } from 'types/index'
-import { computed, nextTick, onMounted, PropType, provide, Ref, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, PropType, provide, Ref, ref, watch } from 'vue'
 import AgentPicker from './AgentPicker.vue'
 import ChatEditor, { ChatEditorCallback } from './ChatEditor.vue'
 
@@ -180,6 +180,10 @@ const setActiveSession = (chatId: string, chat: Chat): ChatSession => {
 
   // set active
   activeSessionId.value = chatId
+
+  // update workspace switch tracking state
+  store.updateActiveChatBinding(chatId)
+
   return session
 }
 
@@ -234,6 +238,57 @@ const onLinkClick = (e: Event) => {
 }
 
 
+const onWorkspaceSwitched = () => {
+  // Save current bindings before clearing state
+  const prevAgentId = agent.value?.uuid
+  const prevChat = activeSessionId.value 
+    ? sessions.value[activeSessionId.value]?.assistant?.chat 
+    : null
+  const prevDocrepos = prevChat?.docrepos ? [...prevChat.docrepos] : []
+
+  // Clear all sessions
+  for (const chatId in sessions.value) {
+    const session = sessions.value[chatId]
+    session?.abortController?.abort()
+  }
+  sessions.value = {}
+  activeSessionId.value = null
+  agent.value = null
+
+  // Create new chat for the new workspace
+  onNewChat()
+
+  // Apply migration to runtime state after new chat is created
+  nextTick(() => {
+    if (!store.lastMigrationPlan) return
+
+    // Migrate agent binding
+    if (prevAgentId) {
+      const migration = store.getMigratedId('agent', prevAgentId)
+      if (!migration.discarded && migration.targetId) {
+        const migratedAgent = store.agents.find((a: any) => a.uuid === migration.targetId)
+        if (migratedAgent) {
+          agent.value = migratedAgent
+        }
+      }
+    }
+
+    // Migrate docrepo bindings for new chat
+    const newSession = activeSessionId.value ? sessions.value[activeSessionId.value] : null
+    const newChat = newSession?.assistant?.chat
+    if (newChat && prevDocrepos.length > 0) {
+      const migratedDocrepos: string[] = []
+      for (const docrepoId of prevDocrepos) {
+        const migration = store.getMigratedId('docrepo', docrepoId)
+        if (!migration.discarded && migration.targetId) {
+          migratedDocrepos.push(migration.targetId)
+        }
+      }
+      newChat.docrepos = migratedDocrepos
+    }
+  })
+}
+
 onMounted(() => {
 
   // init a new chat
@@ -241,6 +296,9 @@ onMounted(() => {
 
   // events (only global ones - others use chat-callbacks via provide/inject)
   onBusEvent('new-chat', onNewChat)
+
+  // workspace switch event
+  store.addListener('workspaceSwitched', onWorkspaceSwitched)
 
   // watch mode prop for computer-use initialization
   watch(() => props.mode, (mode) => {
@@ -289,6 +347,10 @@ onMounted(() => {
     }
   }, { immediate: true })
 
+})
+
+onBeforeUnmount(() => {
+  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
 })
 
 const onNewChat = async (payload?: any) => {
@@ -754,6 +816,11 @@ const onSendPrompt = async (params: SendPromptParams) => {
   // save
   store.saveHistory()
 
+  // update workspace switch tracking state after message is sent
+  if (sessionChatId === activeSessionId.value) {
+    store.updateActiveChatBinding(sessionChatId)
+  }
+
 }
 
 const onRunAgent = async (agentId?: string) => {
@@ -838,6 +905,11 @@ const runAgent = async (agent: Agent, values: Record<string, string>, a2aContext
 
   // save
   store.saveHistory()
+
+  // update workspace switch tracking state after agent runs
+  if (sessionChatId === activeSessionId.value) {
+    store.updateActiveChatBinding(sessionChatId)
+  }
 
 }
 

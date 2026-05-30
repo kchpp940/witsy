@@ -4,7 +4,6 @@ import { PluginConfig } from './plugin'
 import { MultiToolPlugin, PluginExecutionContext, PluginTool } from 'multi-llm-ts'
 import { t } from '../i18n'
 import { executeIpcWithAbort } from './ipc_abort_helper'
-import { mcpStore } from '@services/mcpStore'
 
 export default class extends MultiToolPlugin {
 
@@ -50,8 +49,6 @@ export default class extends MultiToolPlugin {
   async getTools(): Promise<PluginTool[]> {
     try {
       this.tools = await window.api.mcp.getLlmTools()
-      const availableNames = mcpStore.getAvailableToolFunctionNames()
-      this.tools = this.tools.filter(tool => availableNames.includes(tool.name))
       if (this.toolsEnabled) {
         return this.tools.filter((tool) => {
           return this.toolsEnabled.includes(tool.name)
@@ -68,8 +65,7 @@ export default class extends MultiToolPlugin {
 
   handlesTool(name: string): boolean {
     const handled = this.tools.find((tool) => tool.name === name) !== undefined
-    const isAvailable = mcpStore.isToolAvailable(name)
-    return handled && isAvailable && (!this.toolsEnabled || this.toolsEnabled.includes(name))
+    return handled && (!this.toolsEnabled || this.toolsEnabled.includes(name))
   }
 
   async execute(context: PluginExecutionContext, parameters: anyDict): Promise<anyDict> {
@@ -77,11 +73,6 @@ export default class extends MultiToolPlugin {
     // avoid unauthorized call
     if (!this.handlesTool(parameters.tool)) {
       return { error: `Tool ${parameters.tool} is not handled by this plugin or has been disabled` }
-    }
-
-    // Check if tool is still available before calling
-    if (!mcpStore.isToolAvailable(parameters.tool)) {
-      return { error: `Tool ${parameters.tool} is no longer available` }
     }
 
     try {

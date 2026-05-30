@@ -50,7 +50,7 @@ import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { AppWindowIcon, AppWindowMacIcon, BadgePlusIcon, BlocksIcon, BoxIcon, BrainIcon, CommandIcon, MicIcon, PanelsTopLeftIcon, StarIcon, TelescopeIcon, WandIcon, ZapIcon } from 'lucide-vue-next'
 import { OpenSettingsPayload } from 'types/index'
-import { nextTick, onMounted, PropType, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, PropType, ref, watch } from 'vue'
 import SettingsAdvanced from '../settings/SettingsAdvanced.vue'
 import SettingsChat from '../settings/SettingsChat.vue'
 import SettingsCommands from '../settings/SettingsCommands.vue'
@@ -119,6 +119,13 @@ const settings = [
   settingsSidebar
 ]
 
+const onWorkspaceSwitched = () => {
+  // Reload all settings panels for the new workspace
+  for (const setting of settings) {
+    setting.value?.load()
+  }
+}
+
 onMounted(async () => {
 
   // watch props for changes
@@ -143,6 +150,9 @@ onMounted(async () => {
     }
   })
 
+  // workspace switch event
+  store.addListener('workspaceSwitched', onWorkspaceSwitched)
+
   // tabs
   installTabs(tabs.value)
   showActiveTab(tabs.value)
@@ -159,6 +169,10 @@ onMounted(async () => {
     setting.value?.load()
   }
 
+})
+
+onBeforeUnmount(() => {
+  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
 })
 
 const showTab = (tab: string) => {

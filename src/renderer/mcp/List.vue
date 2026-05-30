@@ -163,9 +163,8 @@ import Spinner from '@components/Spinner.vue'
 import Dialog from '@renderer/utils/dialog'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
-import { mcpStore } from '@services/mcpStore'
 import { ToolSelection } from 'types/llm'
-import { McpServer, McpStatus, McpTool } from 'types/mcp'
+import { McpServer, McpServerStatus, McpStatus, McpTool } from 'types/mcp'
 import Empty from './Empty.vue'
 
 const props = defineProps({
@@ -216,25 +215,36 @@ const getDescription = (server: McpServer) => {
 }
 
 const getFaviconUrl = (server: McpServer) => {
+  // Only show favicons for http/sse servers with URLs
   if (!['http', 'sse'].includes(server.type) || !server.url) {
     return null
   }
 
   try {
+    // Extract domain from URL
+    // Examples:
+    // https://mcp.asana.com/sse -> asana.com
+    // https://api.githubcopilot.com/mcp/ -> github.com
     const url = new URL(server.url)
     const hostname = url.hostname
 
+    // Remove common subdomains to get the main domain
     const parts = hostname.split('.')
     let domain = hostname
 
+    // If we have more than 2 parts (e.g., mcp.asana.com), try to extract the main domain
     if (parts.length > 2) {
+      // Get the last two parts (domain.tld)
       domain = parts.slice(-2).join('.')
 
+      // Special case for known domains that should keep subdomain
+      // e.g., api.githubcopilot.com should use githubcopilot.com
       if (parts[0] === 'api' || parts[0] === 'mcp') {
         domain = parts.slice(-2).join('.')
       }
     }
 
+    // Use Google's favicon service
     return `https://s2.googleusercontent.com/s2/favicons?sz=48&domain_url=${encodeURIComponent(domain)}`
 
   } catch {
@@ -243,48 +253,57 @@ const getFaviconUrl = (server: McpServer) => {
 }
 
 const onFaviconError = (serverUuid: string) => {
+  // Track failed favicons to fallback to LinkIcon
   failedFavicons.value.add(serverUuid)
 }
 
 const onFaviconLoad = (event: Event, serverUuid: string) => {
   const img = event.target as HTMLImageElement
 
+  // Google's favicon service returns a generic globe icon for 404s
+  // We can detect this by checking if the image is suspiciously small
+  // or if it's the known default size (typically 16x16 even when scaled)
+  // For sz=48, Google's generic globe is still served, so we check naturalWidth
   if (img.naturalWidth <= 16 || img.naturalHeight <= 16) {
     failedFavicons.value.add(serverUuid)
   }
 }
 
 const getToolsCount = (server: McpServer) => {
-  const health = mcpStore.getServerHealth(server.uuid || '')
-  if (health) {
-    return t('mcp.toolsCount', { count: health.toolCount })
+  const status = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
+  if (!status) return t('mcp.toolsCount', { count: 0 })
+  if (Array.isArray(status.toolSelection)) {
+    return t('mcp.toolsCount', { count: status.toolSelection.length })
+  } else {
+    // Handle tools being undefined (starting) or null (error) or array (running)
+    const toolsCount = Array.isArray(status.tools) ? status.tools.length : 0
+    return t('mcp.toolsCount', { count: toolsCount })
   }
-  return t('mcp.toolsCount', { count: 0 })
 }
 
 const isRunning = (server: McpServer) => {
   if (server.state == 'disabled') return false
-  const health = mcpStore.getServerHealth(server.uuid || '')
-  return health?.connectionStatus === 'connected'
+  const s = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
+  return s ? true : false
 }
 
 const getStatusText = (server: McpServer) => {
   if (server.state == 'disabled') return 'Disabled'
 
-  const health = mcpStore.getServerHealth(server.uuid || '')
-  if (!health) return 'Starting'
-
-  const statusMap: Record<string, string> = {
-    connected: 'Running',
-    connecting: 'Starting',
-    disconnected: 'Starting',
-    error: 'Failed'
+  // Get server from status to check tools field
+  const statusServer = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
+  if (statusServer) {
+    if (statusServer.tools === undefined) return 'Starting'
+    if (statusServer.tools === null) return 'Failed'
+    if (Array.isArray(statusServer.tools)) return 'Running'
   }
-  return statusMap[health.connectionStatus] || 'Starting'
+
+  // Fallback for servers not in status yet
+  return 'Starting'
 }
 
 const hasLogs = (server: McpServer) => {
-  return mcpStore.status?.logs?.[server.uuid]
+  return props.status?.logs?.[server.uuid]
 }
 
 const onReload = async () => {
@@ -294,14 +313,15 @@ const onReload = async () => {
 const showLogs = (server: McpServer) => {
   Dialog.show({
     title: t('mcp.serverLogs'),
-    html: mcpStore.status.logs[server.uuid].join('<br>'),
+    html: props.status.logs[server.uuid].join('<br>'),
     confirmButtonText: t('common.close'),
   })
 }
 
 const showServerInfo = async (server: McpServer) => {
-  const health = mcpStore.getServerHealth(server.uuid || '')
-  if (health?.connectionStatus === 'error' && hasLogs(server)) {
+  // If server is failed, show logs instead
+  const statusServer = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
+  if (statusServer?.tools === null && hasLogs(server)) {
     showLogs(server)
     return
   }
@@ -316,14 +336,19 @@ const showServerInfo = async (server: McpServer) => {
 const onToolSelectionSave = async (selection: ToolSelection) => {
   if (!currentServer.value) return
   
+  // Create a copy of the server with updated toolSelection
   const updatedServer: McpServer = {
     ...JSON.parse(JSON.stringify(currentServer.value)),
     toolSelection: selection
   }
   
+  // Save the updated server
   await window.api.mcp.editServer(updatedServer)
+  
+  // Refresh the server list to show updated data
   emit('reload')
   
+  // Clear the current selections
   currentServer.value = null
   currentServerTools.value = []
   currentToolSelection.value = null
@@ -371,6 +396,7 @@ const onImportJson = async () => {
 
   if (result.isConfirmed) {
 
+    // build a dummy server
     const server: McpServer = {
       uuid: null,
       registryId: null,
@@ -383,6 +409,7 @@ const onImportJson = async () => {
       toolSelection: null,
     }
 
+    // edit it
     nextTick(async () => {
       await window.api.mcp.editServer(server)
       emit('reload')
@@ -429,6 +456,7 @@ const onRestartServer = async (server: McpServer) => {
 
 const validateServerJson = (json: string) => {
 
+  // build a proper payload
   json = json.trim()
   if (json.endsWith(',')) {
     json = json.slice(0, -1).trim()
@@ -440,6 +468,7 @@ const validateServerJson = (json: string) => {
     json = `{${json}}`
   }
 
+  // parse it (might throw a syntax error)
   let dict
   try {
     dict = JSON.parse(json)
@@ -447,13 +476,16 @@ const validateServerJson = (json: string) => {
     throw new Error(t('mcp.importJson.errorFormat'))
   }
   
+  // need an object with exactly one key
   if (typeof dict !== 'object') throw new Error(t('mcp.importJson.errorFormat'))
   if (Object.keys(dict).length != 1) throw new Error(t('mcp.importJson.errorMultiple'))
 
+  // get the server and check command and args
   const server = dict[Object.keys(dict)[0]]
   if (typeof server.command !== 'string' || !server.command?.length) throw new Error(t('mcp.importJson.errorCommand'))
   if (!Array.isArray(server.args)) throw new Error(t('mcp.importJson.errorArgs'))
   
+  // done
   return server
 
 }

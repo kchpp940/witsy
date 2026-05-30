@@ -56,7 +56,7 @@ import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { FolderPlusIcon, FolderSyncIcon, PencilIcon, SearchIcon, Settings2Icon, Trash2 } from 'lucide-vue-next'
 import { DocumentBase } from 'types/rag'
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Config from '../docrepo/Config.vue'
 import Create from '../docrepo/Create.vue'
 import Empty from '../docrepo/Empty.vue'
@@ -127,9 +127,20 @@ const processAction = async (params: DocReposViewParams) => {
   }
 }
 
+const onWorkspaceSwitched = () => {
+  // Clear current state
+  selectedRepo.value = null
+  mode.value = 'list'
+  // Reload doc repos for new workspace
+  loadDocRepos()
+}
+
 onMounted(async () => {
   onIpcEvent('docrepo-modified', loadDocRepos)
   loadDocRepos()
+
+  // workspace switch event
+  store.addListener('workspaceSwitched', onWorkspaceSwitched)
 
   // Watch for viewParams actions
   watch(() => props.extra, (params) => {
@@ -137,6 +148,10 @@ onMounted(async () => {
       processAction(params)
     }
   }, { immediate: true })
+})
+
+onBeforeUnmount(() => {
+  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
 })
 
 const loadDocRepos = () => {

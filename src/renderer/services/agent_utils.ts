@@ -8,7 +8,6 @@ import AgentWorkflowExecutor from './agent_executor_workflow'
 import { GenerationCallback } from './generator'
 import { t } from './i18n'
 import { store } from './store'
-import { mcpStore } from './mcpStore'
 import { allPluginsTools } from '@renderer/utils/tool_selection'
 
 export interface AgentExecutor {
@@ -61,10 +60,11 @@ export async function remapAgentMcpTools(agent: Agent): Promise<{ agent: Agent, 
 
   const warnings: string[] = []
 
-  mcpStore.init()
-  await mcpStore.loadServersWithTools()
-  const allTools: McpTool[] = mcpStore.serversWithTools.flatMap(({ tools }) => tools)
+  // Get all available MCP tools from local servers
+  const serversWithTools = await window.api.mcp.getAllServersWithTools()
+  const allTools: McpTool[] = serversWithTools.flatMap(({ tools }) => tools)
 
+  // get all plugin tool names
   const pluginTools = await allPluginsTools()
 
   // Process each step in the agent

@@ -216,7 +216,7 @@ import { Command, CustomInstruction, Expert, MessageExecutionMode } from 'types/
 import { McpServerWithTools, McpTool } from 'types/mcp'
 import { DocumentBase } from 'types/rag'
 import { Skill } from 'types/skills'
-import { computed, nextTick, onMounted, PropType, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, PropType, ref, watch } from 'vue'
 import useAudioRecorder from '../audio/audio_recorder'
 import useTranscriber from '../audio/transcriber'
 import { isSTTReady, StreamingChunk } from '../voice/stt'
@@ -469,6 +469,39 @@ const onEscapeKey = (event: KeyboardEvent) => {
   }
 }
 
+const onWorkspaceSwitched = () => {
+  // Save current selections before clearing
+  const prevDocrepos = [...docrepos.value]
+
+  // Clear UI state first
+  docrepos.value = []
+  expert.value = undefined
+  skill.value = undefined
+  instructions.value = null
+  command.value = null
+  prompt.value = ''
+
+  // Apply migration to runtime state after new workspace data loads
+  nextTick(() => {
+    if (!store.lastMigrationPlan) return
+
+    // Migrate docrepo selections
+    if (prevDocrepos.length > 0) {
+      const migratedDocrepos: string[] = []
+      for (const docrepoId of prevDocrepos) {
+        const migration = store.getMigratedId('docrepo', docrepoId)
+        if (!migration.discarded && migration.targetId) {
+          migratedDocrepos.push(migration.targetId)
+        }
+      }
+      docrepos.value = migratedDocrepos
+    }
+
+    // Note: expert, skill, instructions are not workspace-specific, no migration needed
+    // Note: agent migration is handled in Chat.vue
+  })
+}
+
 onMounted(() => {
 
   // event
@@ -487,6 +520,13 @@ onMounted(() => {
     instructions.value = matchInstructions(props.chat?.instructions)
   }, { immediate: true })
 
+  // workspace switch event
+  store.addListener('workspaceSwitched', onWorkspaceSwitched)
+
+})
+
+onBeforeUnmount(() => {
+  store.removeListener('workspaceSwitched', onWorkspaceSwitched)
 })
 
 const onShortcutDown = (ev: KeyboardEvent) => {

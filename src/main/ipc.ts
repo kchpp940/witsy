@@ -840,18 +840,6 @@ export const installIpc = (
     return mcp ? await mcp.completeOAuthFlow(serverUuid, authCode) : false;
   });
 
-  ipcMain.on(IPC.MCP.GET_HEALTH_STATUS, (event): void => {
-    event.returnValue = mcp ? mcp.getHealthStatus() : { servers: {}, lastUpdated: Date.now() };
-  });
-
-  ipcMain.handle(IPC.MCP.CLEAR_SERVER_FAILURES, async (_, uuid: string): Promise<void> => {
-    mcp?.clearServerFailures(uuid);
-  });
-
-  ipcMain.handle(IPC.MCP.CLEAR_TOOL_CHANGES, async (_, uuid: string): Promise<void> => {
-    mcp?.clearToolChanges(uuid);
-  });
-
   ipcMain.on(IPC.SCRATCHPAD.CREATE, (event, { workspaceId, text }) => {
     const uuid = crypto.randomUUID();
     const now = Date.now();
