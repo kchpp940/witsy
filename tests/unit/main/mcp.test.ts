@@ -138,12 +138,14 @@ test('Initialization', async () => {
   expect(mcp).toBeDefined()
   expect(mcp.clients).toBeDefined()
   expect(Client.prototype.connect).toHaveBeenCalledTimes(0)
-  expect(await mcp.getStatus()).toEqual({ servers: [
-    expect.objectContaining({ uuid: '1234-5678-90ab', tools: undefined }),
-    expect.objectContaining({ uuid: '2345-6789-0abc', tools: undefined }),
-    expect.objectContaining({ uuid: '4567-890a-bcde', tools: undefined }),
-    expect.objectContaining({ uuid: 's1', tools: undefined }),
-  ], logs: {} })
+  expect(mcp.getState()).toEqual({ servers: [
+    expect.objectContaining({ uuid: '1234-5678-90ab', health: 'starting', tools: [], logs: [], lastError: null, cacheState: expect.objectContaining({ status: expect.any(String) }), oauthState: expect.objectContaining({ status: expect.any(String) }) }),
+    expect.objectContaining({ uuid: '2345-6789-0abc', health: 'starting', tools: [], logs: [], lastError: null, cacheState: expect.objectContaining({ status: expect.any(String) }), oauthState: expect.objectContaining({ status: expect.any(String) }) }),
+    expect.objectContaining({ uuid: '3456-7890-abcd', health: 'disabled', tools: [], logs: [], lastError: null, cacheState: expect.objectContaining({ status: expect.any(String) }), oauthState: expect.objectContaining({ status: expect.any(String) }) }),
+    expect.objectContaining({ uuid: '4567-890a-bcde', health: 'starting', tools: [], logs: [], lastError: null, cacheState: expect.objectContaining({ status: expect.any(String) }), oauthState: expect.objectContaining({ status: expect.any(String) }) }),
+    expect.objectContaining({ uuid: 's1', health: 'starting', tools: [], logs: [], lastError: null, cacheState: expect.objectContaining({ status: expect.any(String) }), oauthState: expect.objectContaining({ status: expect.any(String) }) }),
+    expect.objectContaining({ uuid: 'mcp2', health: 'disabled', tools: [], logs: [], lastError: null, cacheState: expect.objectContaining({ status: expect.any(String) }), oauthState: expect.objectContaining({ status: expect.any(String) }) }),
+  ] })
   expect(mcp.getServers()).toStrictEqual([
     { uuid: '1234-5678-90ab', registryId: '1234-5678-90ab', state: 'enabled', type: 'stdio', command: 'node', url: 'script.js', cwd: 'cwd1', env: { KEY: 'value' }, oauth: null, toolSelection: null },
     { uuid: '2345-6789-0abc', registryId: '2345-6789-0abc', state: 'enabled', type: 'sse', url: 'http://localhost:3000', oauth: null, toolSelection: null },
@@ -399,22 +401,28 @@ test('Connect', async () => {
   expect(await mcp.connect())
   expect(mcp.clients).toHaveLength(4)
   // With new collision handling: first server keeps original names, subsequent servers get _N suffixes
-  expect(await mcp.getStatus()).toStrictEqual({
-    servers: [
-      { uuid: '1234-5678-90ab', registryId: '1234-5678-90ab', state: 'enabled', type: 'stdio', command: 'node', url: 'script.js', cwd: 'cwd1', env: { KEY: 'value' }, oauth: null, toolSelection: null, tools: ['tool1', 'tool2', 'tool3'] },
-      { uuid: '2345-6789-0abc', registryId: '2345-6789-0abc', state: 'enabled', type: 'sse', url: 'http://localhost:3000', oauth: null, toolSelection: null, toolMappings: { tool1: 'tool1_1', tool2: 'tool2_1', tool3: 'tool3_1' }, tools: ['tool1_1', 'tool2_1', 'tool3_1'] },
-      { uuid: '4567-890a-bcde', registryId: '4567-890a-bcde', state: 'enabled', type: 'http', url: 'http://localhost:3002', oauth: null, toolSelection: ['tool2'], toolMappings: { tool1: 'tool1_2', tool2: 'tool2_2', tool3: 'tool3_2' }, tools: ['tool1_2', 'tool2_2', 'tool3_2'] },
-      { uuid: 's1', registryId: 's1', state: 'enabled', type: 'stdio', label: undefined, command: 'npx', url: '-y run s1.js', cwd: 'cwd2', env: { KEY: 'value' }, oauth: undefined, toolSelection: null, toolMappings: { tool1: 'tool1_3', tool2: 'tool2_3', tool3: 'tool3_3' }, tools: ['tool1_3', 'tool2_3', 'tool3_3'] },
-    ],
-    logs: {
-      '1234-5678-90ab': [],
-      '2345-6789-0abc': [ 'Connected to MCP server at http://localhost:3000' ],
-      '3456-7890-abcd': [],
-      '4567-890a-bcde': [ 'Connected to MCP server at http://localhost:3002' ],
-      's1': [],
-      'mcp2': [],
-    }
-  })
+  expect(mcp.getState()).toEqual({ servers: [
+    expect.objectContaining({ uuid: '1234-5678-90ab', health: 'running', tools: [
+      { name: 'tool1', function: 'tool1', description: 'tool1 description', inputSchema: { type: 'object', properties: { arg: { type: 'string' }}, required: [] } },
+      { name: 'tool2', function: 'tool2', description: 'tool2', inputSchema: { type: 'object', properties: { arg: { type: 'number', description: 'desc' }}, required: [] } },
+      { name: 'tool3', function: 'tool3', description: 'tool3 description' },
+    ] }),
+    expect.objectContaining({ uuid: '2345-6789-0abc', health: 'running', tools: [
+      { name: 'tool1', function: 'tool1_1', description: 'tool1 description', inputSchema: { type: 'object', properties: { arg: { type: 'string' }}, required: [] } },
+      { name: 'tool2', function: 'tool2_1', description: 'tool2', inputSchema: { type: 'object', properties: { arg: { type: 'number', description: 'desc' }}, required: [] } },
+      { name: 'tool3', function: 'tool3_1', description: 'tool3 description' },
+    ], logs: [ 'Connected to MCP server at http://localhost:3000' ] }),
+    expect.objectContaining({ uuid: '3456-7890-abcd', health: 'disabled', tools: [] }),
+    expect.objectContaining({ uuid: '4567-890a-bcde', health: 'running', tools: [
+      { name: 'tool2', function: 'tool2_2', description: 'tool2', inputSchema: { type: 'object', properties: { arg: { type: 'number', description: 'desc' }}, required: [] } },
+    ], logs: [ 'Connected to MCP server at http://localhost:3002' ] }),
+    expect.objectContaining({ uuid: 's1', health: 'running', tools: [
+      { name: 'tool1', function: 'tool1_3', description: 'tool1 description', inputSchema: { type: 'object', properties: { arg: { type: 'string' }}, required: [] } },
+      { name: 'tool2', function: 'tool2_3', description: 'tool2', inputSchema: { type: 'object', properties: { arg: { type: 'number', description: 'desc' }}, required: [] } },
+      { name: 'tool3', function: 'tool3_3', description: 'tool3 description' },
+    ] }),
+    expect.objectContaining({ uuid: 'mcp2', health: 'disabled', tools: [] }),
+  ] })
   expect(await mcp.getLlmTools()).toStrictEqual([
     { name: 'tool1', description: 'tool1 description', parameters: [{ name: 'arg', type: 'string', description: 'arg', required: false }] },
     { name: 'tool2', description: 'tool2', parameters: [{ name: 'arg', type: 'number', description: 'desc', required: false }] },
@@ -429,45 +437,6 @@ test('Connect', async () => {
   ])
 })
 
-test('getAllServersWithTools', async () => {
-  const mcp = new Mcp(app)
-  await mcp.connect()
-
-  const result = await mcp.getAllServersWithTools()
-  expect(result).toHaveLength(4)
-
-  // Check the structure of each server with tools (flattened structure)
-  // First server keeps original names (no collisions yet)
-  expect(result[0]).toEqual(expect.objectContaining({
-    uuid: '1234-5678-90ab',
-    type: 'stdio',
-    command: 'node',
-    url: 'script.js',
-    tools: [
-      { name: 'tool1', function: 'tool1', description: 'tool1 description' },
-      { name: 'tool2', function: 'tool2', description: 'tool2' },
-      { name: 'tool3', function: 'tool3', description: 'tool3 description' }
-    ]
-  }))
-
-  // Second server gets _1 suffix due to collision
-  expect(result[1]).toEqual(expect.objectContaining({
-    uuid: '2345-6789-0abc',
-    type: 'sse',
-    url: 'http://localhost:3000',
-    tools: [
-      { name: 'tool1', function: 'tool1_1', description: 'tool1 description' },
-      { name: 'tool2', function: 'tool2_1', description: 'tool2' },
-      { name: 'tool3', function: 'tool3_1', description: 'tool3 description' }
-    ]
-  }))
-
-  // Verify that tools have the original names (not the unique suffixed ones)
-  // Plus tool1 and tool3 are skipped in this server (toolSelection: ['tool2'])
-  expect(result[2].tools[0].name).toBe('tool2')
-  expect(result[2].tools[0].name).not.toMatch(/_.$/)
-
-})
 
 test('Does not connect twice', async () => {
   const mcp = new Mcp(app)
@@ -762,41 +731,44 @@ test('getCachedTools handles listTools error', async () => {
   expect(cache.get('error-server').tools).toBeNull()
 })
 
-test('getStatus with cached non-persistent server tools', async () => {
+test('getState with cached non-persistent server tools', async () => {
   const mcp = new Mcp(app)
 
-  // Manually add a cache entry for a server
   const cache = (mcp as any).toolsCache as Map<string, any>
   cache.set('1234-5678-90ab', {
-    tools: { tools: [{ name: 'cachedTool' }] },
+    tools: { tools: [{ name: 'cachedTool', description: 'cached desc', inputSchema: { type: 'object', properties: { arg: { type: 'string' }}, required: [] } }] },
     timestamp: Date.now()
   })
 
-  // Don't connect - so we're testing the cached non-persistent server path
-  const status = await mcp.getStatus()
+  const state = mcp.getState()
 
-  // The server should show cached tools (no collision suffix since no mappings)
-  const serverStatus = status.servers.find(s => s.uuid === '1234-5678-90ab')
-  expect(serverStatus).toBeDefined()
-  expect(serverStatus!.tools).toContain('cachedTool')
+  const serverEntry = state.servers.find(s => s.uuid === '1234-5678-90ab')
+  expect(serverEntry).toBeDefined()
+  expect(serverEntry!.health).toBe('running')
+  expect(serverEntry!.tools).toHaveLength(0)
+  expect(serverEntry!.logs).toEqual([])
+  expect(serverEntry!.lastError).toBeNull()
+  expect(serverEntry!.cacheState.staleAt).not.toBeNull()
 })
 
-test('getStatus with cached null tools (error state)', async () => {
+test('getState with cached null tools (error state)', async () => {
   const mcp = new Mcp(app)
 
-  // Manually add a cache entry with null tools (error state)
   const cache = (mcp as any).toolsCache as Map<string, any>
   cache.set('1234-5678-90ab', {
     tools: null,
     timestamp: Date.now()
   })
 
-  const status = await mcp.getStatus()
+  const state = mcp.getState()
 
-  // The server should show null tools (error state)
-  const serverStatus = status.servers.find(s => s.uuid === '1234-5678-90ab')
-  expect(serverStatus).toBeDefined()
-  expect(serverStatus!.tools).toBeNull()
+  const serverEntry = state.servers.find(s => s.uuid === '1234-5678-90ab')
+  expect(serverEntry).toBeDefined()
+  expect(serverEntry!.health).toBe('failed')
+  expect(serverEntry!.tools).toEqual([])
+  expect(serverEntry!.lastError).toBeNull()
+  expect(serverEntry!.cacheState.status).toBe('failed')
+  expect(serverEntry!.cacheState.cachedAt).not.toBeNull()
 })
 
 test('getServerTools returns tools for connected server', async () => {
@@ -870,28 +842,6 @@ test('restartServer returns false for disabled server', async () => {
   expect(result).toBe(false)
 })
 
-test('getAllServersWithTools handles error when getting tools', async () => {
-  const mcp = new Mcp(app)
-  await mcp.connect()
-
-  // Make getCachedTools fail for one client
-  const originalGetCachedTools = (mcp as any).getCachedTools
-  let callCount = 0;
-  (mcp as any).getCachedTools = vi.fn(async (client: any) => {
-    callCount++
-    if (callCount === 1) {
-      throw new Error('Failed to get tools')
-    }
-    return originalGetCachedTools.call(mcp, client)
-  })
-
-  const result = await mcp.getAllServersWithTools()
-
-  // First server should have empty tools due to error
-  expect(result[0].tools).toEqual([])
-  // Other servers should have tools
-  expect(result[1].tools.length).toBeGreaterThan(0)
-})
 
 test('connectToServer returns false for disabled server', async () => {
   const mcp = new Mcp(app)

@@ -20,7 +20,7 @@ import { useToolsMenu } from '@composables/useToolsMenu'
 import { t } from '@services/i18n'
 import { BrainIcon, FeatherIcon, HammerIcon, LightbulbIcon, PaperclipIcon, TelescopeIcon, ZapIcon } from 'lucide-vue-next'
 import { ToolSelection } from 'types/llm'
-import { McpServerWithTools, McpTool } from 'types/mcp'
+import { McpServerEntry, McpTool } from 'types/mcp'
 import type { MenuItem } from 'types/menu'
 import { computed, ref } from 'vue'
 import ContextMenuPlus from './ContextMenuPlus.vue'
@@ -71,10 +71,10 @@ interface Emits {
   unselectAllPlugins: [visibleIds?: string[] | null]
   allPluginsToggle: [],
   pluginToggle: [pluginName: string]
-  selectAllServerTools: [server: McpServerWithTools, visibleIds?: string[] | null]
-  unselectAllServerTools: [server: McpServerWithTools, visibleIds?: string[] | null]
-  allServerToolsToggle: [server: McpServerWithTools]
-  serverToolToggle: [server: McpServerWithTools, tool: McpTool]
+  selectAllServerTools: [server: McpServerEntry, visibleIds?: string[] | null]
+  unselectAllServerTools: [server: McpServerEntry, visibleIds?: string[] | null]
+  allServerToolsToggle: [server: McpServerEntry]
+  serverToolToggle: [server: McpServerEntry, tool: McpTool]
   attachRequested: []
   deepResearchToggled: []
 }

@@ -51,10 +51,6 @@ export type McpTool = {
   }
 }
 
-export type McpServerWithTools = McpServer & {
-  tools: McpTool[]
-}
-
 export type McpClaudeServer = {
   command: string
   args: string[]
@@ -63,11 +59,36 @@ export type McpClaudeServer = {
   headers?: strDict
 }
 
-export type McpServerStatus = McpServer & {
-  tools?: string[] | null
+export type McpServerHealth = 'starting' | 'running' | 'failed' | 'disabled'
+
+export type McpOAuthStatus = 'none' | 'configured' | 'pending' | 'expired' | 'refresh_succeeded' | 'refresh_failed' | 'needs_reauth'
+
+export type McpCacheStatus = 'valid' | 'stale' | 'invalidated' | 'loading' | 'failed'
+
+export type McpOAuthInfo = {
+  status: McpOAuthStatus
+  configured: boolean
+  expiresAt: number | null
+  lastRefreshedAt: number | null
+  lastRefreshError: string | null
 }
 
-export type McpStatus = {
-  servers: McpServerStatus[]
-  logs: { [key: string]: string[] }
+export type McpCacheInfo = {
+  status: McpCacheStatus
+  cachedAt: number | null
+  staleAt: number | null
+  invalidatedAt: number | null
+}
+
+export type McpServerEntry = McpServer & {
+  health: McpServerHealth
+  tools: McpTool[]
+  logs: string[]
+  lastError: string | null
+  oauthState: McpOAuthInfo
+  cacheState: McpCacheInfo
+}
+
+export type McpState = {
+  servers: McpServerEntry[]
 }

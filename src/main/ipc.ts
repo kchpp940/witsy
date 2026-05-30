@@ -1,10 +1,9 @@
 
 
-import { LlmTool } from 'multi-llm-ts';
 import { Application, RunCommandParams } from 'types/automation';
 import { Configuration } from 'types/config';
 import { Command, History } from 'types/index';
-import { McpInstallStatus, McpServerWithTools, McpTool } from 'types/mcp';
+import { McpInstallStatus } from 'types/mcp';
 import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from 'types/skills';
 
 import { app, clipboard, ipcMain, nativeImage, nativeTheme, shell } from 'electron';
@@ -742,10 +741,6 @@ export const installIpc = (
     event.returnValue = mcp !== null;
   });
 
-  ipcMain.on(IPC.MCP.GET_SERVERS, (event) => {
-    event.returnValue = mcp ? mcp.getServers() : [];
-  });
-
   ipcMain.handle(IPC.MCP.EDIT_SERVER, async (_, server): Promise<boolean> => {
     return mcp ? await mcp.editServer(JSON.parse(server)) : false;
   });
@@ -772,20 +767,14 @@ export const installIpc = (
     return mcp ? await mcp.restartServer(uuid) : false;
   });
 
-  ipcMain.on(IPC.MCP.GET_STATUS, (event): void => {
-    event.returnValue = mcp ? mcp.getStatus() : null;
+  ipcMain.on(IPC.MCP.GET_STATE, (event): void => {
+    event.returnValue = mcp ? mcp.getState() : { servers: [] };
   });
 
-  ipcMain.handle(IPC.MCP.GET_ALL_SERVERS_WITH_TOOLS, async (): Promise<McpServerWithTools[]> => {
-    return mcp ? await mcp.getAllServersWithTools() : [];
-  });
-
-  ipcMain.handle(IPC.MCP.GET_SERVER_TOOLS, async (_, payload): Promise<McpTool[]> => {
-    return mcp ? await mcp.getServerTools(payload) : [];
-  });
-
-  ipcMain.handle(IPC.MCP.GET_LLM_TOOLS, async (): Promise<LlmTool[]> => {
-    return mcp ? await mcp.getLlmTools() : [];
+  ipcMain.on(IPC.MCP.SET_OAUTH_PENDING, (_, serverUuid: string, pending: boolean): void => {
+    if (mcp) {
+      mcp.setOAuthPending(serverUuid, pending);
+    }
   });
 
   // Track active MCP tool calls
@@ -819,10 +808,6 @@ export const installIpc = (
       controller.abort();
       activeMcpCalls.delete(signalId);
     }
-  });
-
-  ipcMain.on(IPC.MCP.ORIGINAL_TOOL_NAME, (event, payload) => {
-    event.returnValue = mcp ? mcp.originalToolName(payload) : payload;
   });
 
   ipcMain.handle(IPC.MCP.DETECT_OAUTH, async (_, payload): Promise<any> => {

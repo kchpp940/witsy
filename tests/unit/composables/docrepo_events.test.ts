@@ -1,8 +1,7 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
+import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { useDocRepoEvents } from '@composables/useDocRepoEvents'
-import { useDocRepoImportStore } from '@services/docrepoImportStore'
 import { useWindowMock } from '@tests/mocks/window'
 
 // Mock dialog
@@ -14,12 +13,6 @@ vi.mock('@renderer/utils/dialog', () => ({
 
 beforeAll(() => {
   useWindowMock()
-})
-
-afterEach(() => {
-  // Reset the store state after each test
-  const { resetImportState } = useDocRepoImportStore()
-  resetImportState()
 })
 
 describe('useDocRepoEvents', () => {
@@ -36,11 +29,9 @@ describe('useDocRepoEvents', () => {
   test('initializes with default values', () => {
     const wrapper = mount(TestComponent)
 
-    // Access the store directly to verify initial state
-    const { isProcessing, queueLength, activeBases } = useDocRepoImportStore()
-    expect(isProcessing.value).toBe(false)
-    expect(queueLength.value).toBe(0)
-    expect(activeBases.value).toEqual([])
+    expect(wrapper.vm.loading).toBe(false)
+    expect(wrapper.vm.processingItems).toEqual([])
+    expect(wrapper.vm.processingBases).toEqual([])
 
     wrapper.unmount()
   })
@@ -50,7 +41,6 @@ describe('useDocRepoEvents', () => {
 
     expect(window.api._on).toHaveBeenCalledWith('docrepo-process-item-start', expect.any(Function))
     expect(window.api._on).toHaveBeenCalledWith('docrepo-process-item-done', expect.any(Function))
-    expect(window.api._on).toHaveBeenCalledWith('docrepo-process-item-progress', expect.any(Function))
     expect(window.api._on).toHaveBeenCalledWith('docrepo-add-document-done', expect.any(Function))
     expect(window.api._on).toHaveBeenCalledWith('docrepo-add-document-error', expect.any(Function))
     expect(window.api._on).toHaveBeenCalledWith('docrepo-del-document-done', expect.any(Function))
@@ -71,8 +61,8 @@ describe('useDocRepoEvents', () => {
     await nextTick()
     await nextTick()
 
-    expect(wrapper.vm.isItemProcessing('doc1')).toBe(true)
-    expect(wrapper.vm.isBaseProcessing('base1')).toBe(true)
+    expect(wrapper.vm.processingItems).toEqual(['doc1'])
+    expect(wrapper.vm.processingBases).toEqual(['base1'])
 
     wrapper.unmount()
   })
@@ -90,8 +80,8 @@ describe('useDocRepoEvents', () => {
     await nextTick()
     await nextTick()
 
-    expect(wrapper.vm.isItemProcessing('doc1')).toBe(true)
-    expect(wrapper.vm.isBaseProcessing('base1')).toBe(true)
+    expect(wrapper.vm.processingItems).toEqual(['parent1'])
+    expect(wrapper.vm.processingBases).toEqual(['base1'])
 
     wrapper.unmount()
   })
@@ -103,60 +93,16 @@ describe('useDocRepoEvents', () => {
 
     expect(window.api._off).toHaveBeenCalledWith('docrepo-process-item-start', expect.any(String))
     expect(window.api._off).toHaveBeenCalledWith('docrepo-process-item-done', expect.any(String))
-    expect(window.api._off).toHaveBeenCalledWith('docrepo-process-item-progress', expect.any(String))
     expect(window.api._off).toHaveBeenCalledWith('docrepo-add-document-done', expect.any(String))
     expect(window.api._off).toHaveBeenCalledWith('docrepo-add-document-error', expect.any(String))
     expect(window.api._off).toHaveBeenCalledWith('docrepo-del-document-done', expect.any(String))
-  })
-
-  test('isItemProcessing returns correct status', async () => {
-    const { onProcessItemStart } = useDocRepoImportStore()
-    
-    onProcessItemStart({
-      uuid: 'doc1',
-      baseId: 'base1',
-      type: 'file',
-      origin: '/tmp/file1',
-      operation: 'add',
-      fromUserAction: true
-    })
-
-    const wrapper = mount(TestComponent)
-    await nextTick()
-
-    expect(wrapper.vm.isItemProcessing('doc1')).toBe(true)
-    expect(wrapper.vm.isItemProcessing('doc2')).toBe(false)
-
-    wrapper.unmount()
-  })
-
-  test('isBaseProcessing returns correct status', async () => {
-    const { onProcessItemStart } = useDocRepoImportStore()
-    
-    onProcessItemStart({
-      uuid: 'doc1',
-      baseId: 'base1',
-      type: 'file',
-      origin: '/tmp/file1',
-      operation: 'add',
-      fromUserAction: true
-    })
-
-    const wrapper = mount(TestComponent)
-    await nextTick()
-
-    expect(wrapper.vm.isBaseProcessing('base1')).toBe(true)
-    expect(wrapper.vm.isBaseProcessing('base2')).toBe(false)
-
-    wrapper.unmount()
   })
 
   // Note: Event handler tests would require triggering actual window.api events
   // The current implementation registers closures in onMounted that are hard to test in isolation
   // Coverage for event handlers is obtained through integration/E2E tests
   // The main logic covered here is:
-  // - Initialization (isProcessing=false, queueLength=0, activeBases=[])
+  // - Initialization (loading=false, processingItems=[])
   // - Event listener registration/unregistration
   // - Processing of current queue item on mount
-  // - Helper functions isItemProcessing and isBaseProcessing
 })

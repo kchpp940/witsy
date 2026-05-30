@@ -42,38 +42,29 @@ beforeAll(() => {
 
 beforeEach(async () => {
   vi.clearAllMocks()
-  mcp.vm.load()
+  mcp.vm.refresh()
 })
 
 test('Initialization', async () => {
-  // expect(mcp.find('input[type=checkbox]').exists()).toBeTruthy()
   expect(mcp.findComponent({ name: 'List' }).exists()).toBe(true)
-  expect(window.api.mcp.getServers).toHaveBeenCalledTimes(1)
-  expect(window.api.mcp.getStatus).toHaveBeenCalledTimes(1)
+  expect(window.api.mcp.getState).toHaveBeenCalled()
 })
 
 test('Actions', async () => {
-  // The component has a 1000ms animation delay before setting loading=false
   vi.useFakeTimers()
 
-  // Reload to start fresh with fake timers active
-  mcp.vm.load()
+  mcp.vm.refresh()
   const list = mcp.findComponent({ name: 'List' })
-  // Fast-forward past the loading timeout
   await vi.advanceTimersByTimeAsync(1000)
   expect(mcp.vm.loading).toBe(false)
 
-  // Reset mocks after our setup
-  vi.mocked(window.api.mcp.getServers).mockClear()
-  vi.mocked(window.api.mcp.getStatus).mockClear()
+  vi.mocked(window.api.mcp.getState).mockClear()
 
   await list.find('button[name=reload]').trigger('click')
   await vi.advanceTimersByTimeAsync(1000)
-  expect(window.api.mcp.getServers).toHaveBeenCalledTimes(1)
-  expect(window.api.mcp.getStatus).toHaveBeenCalledTimes(1)
+  expect(window.api.mcp.getState).toHaveBeenCalled()
   expect(window.api.mcp.reload).toHaveBeenCalledTimes(0)
 
-  // restart
   await list.find('button[name=restart]').trigger('click')
   await vi.advanceTimersByTimeAsync(1000)
   expect(window.api.mcp.reload).toHaveBeenCalledTimes(1)

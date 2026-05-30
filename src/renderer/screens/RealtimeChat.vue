@@ -113,7 +113,7 @@ import {
 } from '@services/realtime'
 import { store } from '@services/store'
 import { BlocksIcon } from 'lucide-vue-next'
-import { McpServerWithTools, McpTool } from 'types/mcp'
+import { McpServerEntry, McpTool } from 'types/mcp'
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import LlmUtils from '../services/llm_utils'
 
@@ -258,11 +258,11 @@ const handleUnselectAllPlugins = async (visibleIds?: string[] | null) => {
   toolSelection.value = await ts.handleUnselectAllPlugins(toolSelection.value, visibleIds)
 }
 
-const handleSelectAllServerTools = async (server: McpServerWithTools, visibleIds?: string[] | null) => {
+const handleSelectAllServerTools = async (server: McpServerEntry, visibleIds?: string[] | null) => {
   toolSelection.value = await ts.handleSelectAllServerTools(toolSelection.value, server, visibleIds)
 }
 
-const handleUnselectAllServerTools = async (server: McpServerWithTools, visibleIds?: string[] | null) => {
+const handleUnselectAllServerTools = async (server: McpServerEntry, visibleIds?: string[] | null) => {
   toolSelection.value = await ts.handleUnselectAllServerTools(toolSelection.value, server, visibleIds)
 }
 
@@ -274,11 +274,11 @@ const handlePluginToggle = async (pluginName: string) => {
   toolSelection.value = await ts.handlePluginToggle(toolSelection.value, pluginName)
 }
 
-const handleAllServerToolsToggle = async (server: McpServerWithTools) => {
+const handleAllServerToolsToggle = async (server: McpServerEntry) => {
   toolSelection.value = await ts.handleAllServerToolsToggle(toolSelection.value, server)
 }
 
-const handleServerToolToggle = async (server: McpServerWithTools, tool: McpTool) => {
+const handleServerToolToggle = async (server: McpServerEntry, tool: McpTool) => {
   toolSelection.value = await ts.handleServerToolToggle(toolSelection.value, server, tool)
 }
 

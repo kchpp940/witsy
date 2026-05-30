@@ -2058,6 +2058,9 @@
         "title": "Authorization Successful!"
       }
     },
+    "oauthStatus": {
+      "needsReauth": "Re-auth needed"
+    },
     "refreshServers": "Refresh list",
     "restartServers": "Restart servers",
     "retryWithApiKey": "It seems an API key is required to install this server. Do you want to retry with your API key? Else you can copy the command and try it a Terminal.",
@@ -2471,6 +2474,10 @@
     "mcp": {
       "completed": "MCP command \"{tool}\" executed successfully",
       "error": "Error while executing MCP command \"{tool}\"",
+      "errorReauth": "MCP command \"{tool}\" failed: server \"{server}\" requires re-authentication",
+      "errorOAuthRefreshFailed": "MCP command \"{tool}\" failed: OAuth token refresh for \"{server}\" failed ({error})",
+      "errorOAuthPending": "MCP command \"{tool}\" failed: OAuth flow is in progress for \"{server}\"",
+      "errorCacheInvalid": "MCP command \"{tool}\" failed: server \"{server}\" cache is invalid or outdated",
       "running": "Executing MCP command \"{tool}\"…",
       "starting": "Initializing MCP command \"{tool}\"…"
     },

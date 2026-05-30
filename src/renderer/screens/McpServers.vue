@@ -2,7 +2,7 @@
   <div class="mcp-servers split-pane">
     <div class="sp-main">
       <template v-if="!selected">
-        <List ref="list" :servers="servers" :status="status" :loading="loading" @edit="onEdit" @create="onCreate" @reload="load" @restart="onRestart" @restart-server="onRestartServer" />
+        <List ref="list" :loading="loading" @edit="onEdit" @create="onCreate" @reload="onReload" @restart="onRestart" @restart-server="onRestartServer" />
       </template>
       <template v-else>
         <Editor ref="editor" :type="type" :server="selected" :apiKey="apiKey" @cancel="onEdit(null)" @saved="onEdited" />
@@ -13,36 +13,21 @@
 
 <script setup lang="ts">
 
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import Editor, { McpCreateType } from '../mcp/Editor.vue'
 import List from '../mcp/List.vue'
+import { useMcpState } from '@composables/useMcpState'
 import { store } from '@services/store'
 import { McpServer } from 'types/mcp'
+
+const { refresh } = useMcpState()
 
 const list = ref(null)
 const editor = ref(null)
 const type = ref<McpCreateType>('stdio')
 const selected = ref<McpServer | null>(null)
 const apiKey = ref('')
-const servers = ref([])
-const status = ref(null)
 const loading = ref(false)
-
-onMounted(() => {
-  load()
-})
-
-const load = async () => {
-  selected.value = null
-  loading.value = true
-  await nextTick()
-  const now = new Date().getTime()
-  servers.value = window.api.mcp.getServers()
-  status.value = window.api.mcp.getStatus()
-  setTimeout(() => {
-    loading.value = false
-  }, 1000 - (new Date().getTime() - now))
-}
 
 const onEdit = (server: McpServer) => {
   type.value = server?.type
@@ -58,26 +43,39 @@ const onCreate = (createType: McpCreateType, url?: string) => {
 const onEdited = async () => {
   selected.value = null
   await nextTick()
-  load()
+  refresh()
+}
+
+const onReload = async () => {
+  loading.value = true
+  await nextTick()
+  refresh()
+  setTimeout(() => {
+    loading.value = false
+  }, 1000)
 }
 
 const onRestart = async () => {
   loading.value = true
-  status.value = { servers: [], logs: {} }
   await nextTick()
   await window.api.mcp.reload()
-  load()
+  refresh()
+  setTimeout(() => {
+    loading.value = false
+  }, 1000)
 }
 
 const onRestartServer = async (server: McpServer) => {
   loading.value = true
   await nextTick()
-  // Use dedicated restart method instead of editServer
   await window.api.mcp.restartServer(server.uuid)
-  load()
+  refresh()
+  setTimeout(() => {
+    loading.value = false
+  }, 1000)
 }
 
-defineExpose({ load })
+defineExpose({ refresh })
 
 </script>
 

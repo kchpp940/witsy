@@ -10,7 +10,7 @@
           <div class="info">
             <div class="text">{{ repo.name }}</div>
           </div>
-          <Spinner v-if="isBaseProcessing(repo.uuid)" />
+          <Spinner v-if="processingBases.includes(repo.uuid)" />
           <ButtonIcon class="trailing" v-if="selectedRepo?.uuid === repo.uuid">
             <ChevronRightIcon />
           </ButtonIcon>
@@ -35,7 +35,7 @@ import { DocumentBase } from 'types/rag'
 import { ref } from 'vue'
 
 // use composable for IPC events
-const { isBaseProcessing } = useDocRepoEvents('base')
+const { processingBases } = useDocRepoEvents('base')
 
 // props
 const props = defineProps<{

@@ -9,7 +9,7 @@
         <button name="addSmithery" class="large secondary" @click="onCreate('smithery')" v-if="store.isFeatureEnabled('mcp.smithery')">
           <CloudUploadIcon />{{ t('mcp.importSmitheryServer') }}
         </button>
-        <button name="addCustom" class="large primary" @click="onCreate('http')" v-if="props.servers?.length">
+        <button name="addCustom" class="large primary" @click="onCreate('http')" v-if="servers.length">
           <McpIcon />{{ t('mcp.addCustomServer') }}
         </button>
       </div>
@@ -17,7 +17,7 @@
 
     <main>
 
-      <Empty v-if="!props.servers?.length" @click="onCreate('http')" />
+      <Empty v-if="!servers.length" @click="onCreate('http')" />
 
       <template v-else>
         <div class="servers-list">
@@ -50,13 +50,13 @@
             <div
               class="tag"
               :class="{
-                'success': getStatusText(server) === 'Running',
-                'info': getStatusText(server) === 'Disabled',
-                'warning': getStatusText(server) === 'Starting',
-                'error': getStatusText(server) === 'Failed'
+                'success': server.health === 'running' && server.oauthState.status !== 'needs_reauth',
+                'info': server.health === 'disabled',
+                'warning': server.health === 'starting' || server.oauthState.status === 'needs_reauth',
+                'error': server.health === 'failed' && server.oauthState.status !== 'needs_reauth'
               }"
             >
-              {{ getStatusText(server) }}
+              {{ getHealthLabel(server) }}
             </div>
 
             <!-- Server Actions -->
@@ -84,7 +84,7 @@
               <!-- View Tools button -->
               <ButtonIcon
                 class="tools"
-                :class="{ 'disabled': !isRunning(server) }"
+                :class="{ 'disabled': server.health !== 'running' }"
                 v-tooltip="{ text: t('mcp.tooltips.viewTools'), position: 'top-left' }"
                 @click="showServerInfo(server)"
               >
@@ -94,10 +94,10 @@
               <!-- Context menu for other actions -->
               <ContextMenuTrigger position="below-right">
                 <template #menu>
-                  <div class="item logs" @click="showLogs(server)" v-if="hasLogs(server)">
+                  <div class="item logs" @click="showLogs(server)" v-if="server.logs.length">
                     {{ t('mcp.tooltips.viewLogs') }}
                   </div>
-                  <div class="item test-tools" @click="onTestTools(server)" v-if="isRunning(server)">
+                  <div class="item test-tools" @click="onTestTools(server)" v-if="server.health === 'running'">
                     {{ t('mcp.tooltips.testTools') }}
                   </div>
                   <div class="item edit" @click="onEdit(server)">
@@ -153,7 +153,7 @@
 
 import { BracesIcon, CloudUploadIcon, LinkIcon, PauseIcon, PlayIcon, PowerIcon, RefreshCwIcon, SearchIcon } from 'lucide-vue-next'
 import Swal from 'sweetalert2/dist/sweetalert2.js'
-import { computed, nextTick, PropType, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import McpIcon from '@assets/mcp.svg?component'
 import ButtonIcon from '@components/ButtonIcon.vue'
 import ContextMenuTrigger from '@components/ContextMenuTrigger.vue'
@@ -161,15 +161,17 @@ import McpToolSelector from '@components/McpToolSelector.vue'
 import McpToolTester from '@components/McpToolTester.vue'
 import Spinner from '@components/Spinner.vue'
 import Dialog from '@renderer/utils/dialog'
+import { useMcpState } from '@composables/useMcpState'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { ToolSelection } from 'types/llm'
-import { McpServer, McpServerStatus, McpStatus, McpTool } from 'types/mcp'
+import { McpServer, McpServerEntry, McpServerHealth, McpTool } from 'types/mcp'
 import Empty from './Empty.vue'
 
+const { state, refresh, isRunning } = useMcpState()
+const servers = computed(() => state.servers)
+
 const props = defineProps({
-  servers: Array as PropType<McpServer[]>,
-  status: Object as PropType<McpStatus>,
   loading: Boolean
 })
 
@@ -178,7 +180,7 @@ const toolSelector = ref<InstanceType<typeof McpToolSelector>>()
 const toolTester = ref<InstanceType<typeof McpToolTester>>()
 const currentServerTools = ref<McpTool[]>([])
 const currentToolSelection = ref<ToolSelection>(null)
-const currentServer = ref<McpServer|null>(null)
+const currentServer = ref<McpServerEntry|null>(null)
 const testServerUuid = ref<string>('')
 const testServerTools = ref<McpTool[]>([])
 const failedFavicons = ref<Set<string>>(new Set())
@@ -186,8 +188,8 @@ const failedFavicons = ref<Set<string>>(new Set())
 const emit = defineEmits([ 'edit', 'create', 'reload', 'restart', 'restart-server' ])
 
 const sortedServers = computed(() => {
-  if (!props.servers) return []
-  return [...props.servers].sort((a, b) => {
+  if (!servers.value) return []
+  return [...servers.value].sort((a, b) => {
     const aName = getDescription(a) || ''
     const bName = getDescription(b) || ''
     return aName.localeCompare(bName)
@@ -196,7 +198,6 @@ const sortedServers = computed(() => {
 
 const getDescription = (server: McpServer) => {
 
-  // if we have a token description
   if (server.label && server.label.trim().length) {
     let label = server.label.trim()
     if (server.oauth?.tokens?.id_token) {
@@ -214,37 +215,36 @@ const getDescription = (server: McpServer) => {
   if (server.type == 'stdio') return server.command.split(/[\\/]/).pop() + ' ' + server.url
 }
 
+const getHealthLabel = (server: McpServerEntry): string => {
+  if (server.oauthState.status === 'needs_reauth') return t('mcp.oauthStatus.needsReauth')
+  switch (server.health) {
+    case 'running': return 'Running'
+    case 'failed': return 'Failed'
+    case 'disabled': return 'Disabled'
+    case 'starting': return 'Starting'
+  }
+}
+
 const getFaviconUrl = (server: McpServer) => {
-  // Only show favicons for http/sse servers with URLs
   if (!['http', 'sse'].includes(server.type) || !server.url) {
     return null
   }
 
   try {
-    // Extract domain from URL
-    // Examples:
-    // https://mcp.asana.com/sse -> asana.com
-    // https://api.githubcopilot.com/mcp/ -> github.com
     const url = new URL(server.url)
     const hostname = url.hostname
 
-    // Remove common subdomains to get the main domain
     const parts = hostname.split('.')
     let domain = hostname
 
-    // If we have more than 2 parts (e.g., mcp.asana.com), try to extract the main domain
     if (parts.length > 2) {
-      // Get the last two parts (domain.tld)
       domain = parts.slice(-2).join('.')
 
-      // Special case for known domains that should keep subdomain
-      // e.g., api.githubcopilot.com should use githubcopilot.com
       if (parts[0] === 'api' || parts[0] === 'mcp') {
         domain = parts.slice(-2).join('.')
       }
     }
 
-    // Use Google's favicon service
     return `https://s2.googleusercontent.com/s2/favicons?sz=48&domain_url=${encodeURIComponent(domain)}`
 
   } catch {
@@ -253,80 +253,44 @@ const getFaviconUrl = (server: McpServer) => {
 }
 
 const onFaviconError = (serverUuid: string) => {
-  // Track failed favicons to fallback to LinkIcon
   failedFavicons.value.add(serverUuid)
 }
 
 const onFaviconLoad = (event: Event, serverUuid: string) => {
   const img = event.target as HTMLImageElement
-
-  // Google's favicon service returns a generic globe icon for 404s
-  // We can detect this by checking if the image is suspiciously small
-  // or if it's the known default size (typically 16x16 even when scaled)
-  // For sz=48, Google's generic globe is still served, so we check naturalWidth
   if (img.naturalWidth <= 16 || img.naturalHeight <= 16) {
     failedFavicons.value.add(serverUuid)
   }
 }
 
-const getToolsCount = (server: McpServer) => {
-  const status = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
-  if (!status) return t('mcp.toolsCount', { count: 0 })
-  if (Array.isArray(status.toolSelection)) {
-    return t('mcp.toolsCount', { count: status.toolSelection.length })
+const getToolsCount = (server: McpServerEntry) => {
+  if (Array.isArray(server.toolSelection)) {
+    return t('mcp.toolsCount', { count: server.toolSelection.length })
   } else {
-    // Handle tools being undefined (starting) or null (error) or array (running)
-    const toolsCount = Array.isArray(status.tools) ? status.tools.length : 0
+    const toolsCount = Array.isArray(server.tools) ? server.tools.length : 0
     return t('mcp.toolsCount', { count: toolsCount })
   }
-}
-
-const isRunning = (server: McpServer) => {
-  if (server.state == 'disabled') return false
-  const s = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
-  return s ? true : false
-}
-
-const getStatusText = (server: McpServer) => {
-  if (server.state == 'disabled') return 'Disabled'
-
-  // Get server from status to check tools field
-  const statusServer = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
-  if (statusServer) {
-    if (statusServer.tools === undefined) return 'Starting'
-    if (statusServer.tools === null) return 'Failed'
-    if (Array.isArray(statusServer.tools)) return 'Running'
-  }
-
-  // Fallback for servers not in status yet
-  return 'Starting'
-}
-
-const hasLogs = (server: McpServer) => {
-  return props.status?.logs?.[server.uuid]
 }
 
 const onReload = async () => {
   emit('reload')
 }
 
-const showLogs = (server: McpServer) => {
+const showLogs = (server: McpServerEntry) => {
   Dialog.show({
     title: t('mcp.serverLogs'),
-    html: props.status.logs[server.uuid].join('<br>'),
+    html: server.logs.join('<br>'),
     confirmButtonText: t('common.close'),
   })
 }
 
-const showServerInfo = async (server: McpServer) => {
-  // If server is failed, show logs instead
-  const statusServer = props.status?.servers.find((s: McpServerStatus) => s.uuid == server.uuid)
-  if (statusServer?.tools === null && hasLogs(server)) {
+const showServerInfo = async (server: McpServerEntry) => {
+  if (server.health === 'failed' && server.logs.length) {
     showLogs(server)
     return
   }
 
-  const tools = await window.api.mcp.getServerTools(server.uuid)
+  const tools = server.tools
   currentServer.value = server
   currentServerTools.value = tools
   currentToolSelection.value = server.toolSelection
@@ -336,19 +300,14 @@ const showServerInfo = async (server: McpServer) => {
 const onToolSelectionSave = async (selection: ToolSelection) => {
   if (!currentServer.value) return
   
-  // Create a copy of the server with updated toolSelection
   const updatedServer: McpServer = {
     ...JSON.parse(JSON.stringify(currentServer.value)),
     toolSelection: selection
   }
   
-  // Save the updated server
   await window.api.mcp.editServer(updatedServer)
+  refresh()
   
-  // Refresh the server list to show updated data
-  emit('reload')
-  
-  // Clear the current selections
   currentServer.value = null
   currentServerTools.value = []
   currentToolSelection.value = null
@@ -360,8 +319,8 @@ const onToolSelectionCancel = () => {
   currentToolSelection.value = null
 }
 
-const onTestTools = async (server: McpServer) => {
-  if (!isRunning(server)) return
+const onTestTools = async (server: McpServerEntry) => {
+  if (server.health !== 'running') return
   toolTester.value?.show(server)
 }
 
@@ -396,7 +355,6 @@ const onImportJson = async () => {
 
   if (result.isConfirmed) {
 
-    // build a dummy server
     const server: McpServer = {
       uuid: null,
       registryId: null,
@@ -409,17 +367,16 @@ const onImportJson = async () => {
       toolSelection: null,
     }
 
-    // edit it
     nextTick(async () => {
       await window.api.mcp.editServer(server)
-      emit('reload')
+      refresh()
     })
 
   }
 
 }
 
-const onDelete = async (server: McpServer) => {
+const onDelete = async (server: McpServerEntry) => {
   if (!server) return
   Dialog.show({
     target: document.querySelector('.settings .plugins'),
@@ -432,31 +389,30 @@ const onDelete = async (server: McpServer) => {
       nextTick(async () => {
         await window.api.mcp.deleteServer(server.uuid)
         selected.value = null
-        emit('reload')
+        refresh()
       })
     }
   })
 }
 
-const onEnabled = async (server: McpServer) => {
+const onEnabled = async (server: McpServerEntry) => {
   nextTick(async () => {
     server.state = (server.state == 'enabled' ? 'disabled' : 'enabled')
     await window.api.mcp.editServer(JSON.parse(JSON.stringify(server)))
-    emit('reload')
+    refresh()
   })
 }
 
-const onEdit = (server: McpServer) => {
+const onEdit = (server: McpServerEntry) => {
   emit('edit', server)
 }
 
-const onRestartServer = async (server: McpServer) => {
+const onRestartServer = async (server: McpServerEntry) => {
   emit('restart-server', server)
 }
 
 const validateServerJson = (json: string) => {
 
-  // build a proper payload
   json = json.trim()
   if (json.endsWith(',')) {
     json = json.slice(0, -1).trim()
@@ -468,7 +424,6 @@ const validateServerJson = (json: string) => {
     json = `{${json}}`
   }
 
-  // parse it (might throw a syntax error)
   let dict
   try {
     dict = JSON.parse(json)
@@ -476,16 +431,13 @@ const validateServerJson = (json: string) => {
     throw new Error(t('mcp.importJson.errorFormat'))
   }
   
-  // need an object with exactly one key
   if (typeof dict !== 'object') throw new Error(t('mcp.importJson.errorFormat'))
   if (Object.keys(dict).length != 1) throw new Error(t('mcp.importJson.errorMultiple'))
 
-  // get the server and check command and args
   const server = dict[Object.keys(dict)[0]]
   if (typeof server.command !== 'string' || !server.command?.length) throw new Error(t('mcp.importJson.errorCommand'))
   if (!Array.isArray(server.args)) throw new Error(t('mcp.importJson.errorArgs'))
   
-  // done
   return server
 
 }

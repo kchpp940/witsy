@@ -30,27 +30,11 @@ export type SourceType = 'file'|'folder'|'url'|'sitemap'|'text'
 
 // export type DocumentSource =  DocumentSourceFile | DocumentSourceFolder | DocumentSourceUrl | DocumentSourceText
 
-export type ProcessingStage = 'parsing' | 'splitting' | 'embedding' | 'storing' | 'completed'
-
-export interface ProcessingProgress {
-  stage: ProcessingStage
-  progress: number
-  totalChunks?: number
-  processedChunks?: number
-  totalItems?: number
-  processedItems?: number
-  childUuid?: string
-  childOrigin?: string
-  childType?: SourceType
-  childTitle?: string
-}
-
 export type AddDocumentOptions = {
   title?: string
   skipSizeCheck?: boolean
   callback?: VoidFunction
   abortSignal?: AbortSignal
-  onProgress?: (progress: ProcessingProgress) => void
 }
 
 export type DocumentSource = {
@@ -112,54 +96,7 @@ export type DocRepoAddDocResponse = {
   error?: string
 }
 
-export type DocRepoProcessProgress = {
-  uuid: string
-  baseId: string
-  stage: ProcessingStage
-  progress: number
-  totalChunks?: number
-  processedChunks?: number
-  totalItems?: number
-  processedItems?: number
-}
-
 export interface DocRepoListener {
   onDocumentSourceAdded(source: DocumentSource): void
   onDocumentSourceRemoved(origin: string): void
-}
-
-export type ImportStatus = 'idle' | 'queued' | 'processing' | 'completed' | 'error' | 'cancelled'
-
-export type ImportOperation = 'add' | 'update' | 'delete'
-
-export interface DocumentImportItem {
-  uuid: string
-  baseId: string
-  type: SourceType
-  origin: string
-  title?: string
-  parentDocId?: string
-  operation: ImportOperation
-  status: ImportStatus
-  stage: ProcessingStage
-  progress: number
-  totalChunks: number
-  processedChunks: number
-  totalItems?: number
-  processedItems?: number
-  error?: string
-  taskId?: string
-  fromUserAction: boolean
-  retryCount: number
-  createdAt: number
-  startedAt?: number
-  completedAt?: number
-}
-
-export interface DocRepoImportState {
-  isProcessing: boolean
-  queueLength: number
-  activeBases: string[]
-  activeItems: Map<string, DocumentImportItem>
-  currentItem?: DocumentImportItem
 }

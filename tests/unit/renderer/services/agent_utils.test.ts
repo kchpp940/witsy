@@ -3,7 +3,8 @@ import Agent from '@models/agent'
 import { useWindowMock } from '@tests/mocks/window'
 import { createI18nMock } from '@tests/mocks'
 import { remapAgentMcpTools } from '@services/agent_utils'
-import { McpServerWithTools, McpTool } from '@/types/mcp'
+import { McpTool } from '@/types/mcp'
+import { useMcpState } from '@composables/useMcpState'
 
 vi.mock('@services/i18n', async () => {
   return createI18nMock()
@@ -15,6 +16,25 @@ vi.mock('@renderer/utils/tool_selection', () => {
   }
 })
 
+const mockServersToState = (serversWithTools: Array<{ tools: McpTool[] }>) => {
+  return {
+    servers: serversWithTools.map((s, i) => ({
+      uuid: `server-${i}`,
+      registryId: `reg-${i}`,
+      state: 'enabled',
+      type: 'stdio',
+      command: 'node',
+      url: 'script.js',
+      health: s.tools.length > 0 ? 'running' as const : 'disabled' as const,
+      tools: s.tools,
+      logs: [],
+      lastError: null,
+      oauthState: { status: 'none', configured: false, expiresAt: null, lastRefreshedAt: null, lastRefreshError: null },
+      cacheState: { status: 'loading', cachedAt: null, staleAt: null, invalidatedAt: null },
+    }))
+  }
+}
+
 beforeAll(() => {
  useWindowMock()
 })
@@ -22,6 +42,11 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
 })
+
+const setupMcpmock = (mockServersWithTools: Array<{ tools: McpTool[] }>) => {
+  window.api.mcp.getState.mockReturnValue(mockServersToState(mockServersWithTools))
+  useMcpState().refresh()
+}
 
 describe('remapAgentMcpTools', () => {
 
@@ -35,7 +60,7 @@ describe('remapAgentMcpTools', () => {
     }]
 
     // Mock MCP tools available locally
-    const mockServersWithTools: Array<McpServerWithTools> = [{
+    const mockServersWithTools: Array<{ tools: McpTool[] }> = [{
       tools: [
         {
           name: 'search_files',
@@ -43,10 +68,9 @@ describe('remapAgentMcpTools', () => {
           description: 'Search for files',
         }
       ]
-    }] as McpServerWithTools[]
+    }]
 
-    // Mock window.api.mcp methods
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue(mockServersWithTools)
+    setupMcpmock(mockServersWithTools)
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)
@@ -66,13 +90,11 @@ describe('remapAgentMcpTools', () => {
     }]
 
     // Mock MCP tools (empty)
-    const mockServersWithTools: Array<McpServerWithTools> = [{
+    const mockServersWithTools: Array<{ tools: McpTool[] }> = [{
       tools: [] as McpTool[],
-    }] as McpServerWithTools[]
+    }]
 
-    // Mock window.api.mcp methods
-
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue(mockServersWithTools)
+    setupMcpmock(mockServersWithTools)
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)
@@ -92,7 +114,7 @@ describe('remapAgentMcpTools', () => {
     }]
 
     // Mock MCP tools with duplicate names (shouldn't happen but we handle it)
-    const mockServersWithTools: Array<McpServerWithTools> = [{
+    const mockServersWithTools: Array<{ tools: McpTool[] }> = [{
       tools: [
         {
           name: 'search_files',
@@ -105,9 +127,9 @@ describe('remapAgentMcpTools', () => {
           description: 'Search for files server 2',
         }
       ]
-    }] as McpServerWithTools[]
+    }]
 
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue(mockServersWithTools)
+    setupMcpmock(mockServersWithTools)
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)
@@ -126,7 +148,7 @@ describe('remapAgentMcpTools', () => {
       agents: [],
     }]
 
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue([])
+    setupMcpmock([])
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)
@@ -145,7 +167,7 @@ describe('remapAgentMcpTools', () => {
       agents: [],
     }]
 
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue([])
+    setupMcpmock([])
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)
@@ -177,7 +199,7 @@ describe('remapAgentMcpTools', () => {
     ]
 
     // Mock MCP tools
-    const mockServersWithTools: Array<McpServerWithTools> = [{
+    const mockServersWithTools: Array<{ tools: McpTool[] }> = [{
       tools: [
         {
           name: 'found_tool',
@@ -190,9 +212,9 @@ describe('remapAgentMcpTools', () => {
           description: 'Another tool that will be found',
         }
       ]
-    }] as McpServerWithTools[]
+    }]
 
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue(mockServersWithTools)
+    setupMcpmock(mockServersWithTools)
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)
@@ -216,7 +238,7 @@ describe('remapAgentMcpTools', () => {
     }]
 
     // Mock MCP tools from different servers
-    const mockServersWithTools: Array<McpServerWithTools> = [
+    const mockServersWithTools: Array<{ tools: McpTool[] }> = [
       {
         tools: [{
           name: 'tool_server1',
@@ -231,9 +253,9 @@ describe('remapAgentMcpTools', () => {
           description: 'Tool from server 2',
         }]
       }
-    ] as McpServerWithTools[]
+    ]
 
-    window.api.mcp.getAllServersWithTools = vi.fn().mockResolvedValue(mockServersWithTools)
+    setupMcpmock(mockServersWithTools)
 
     // Execute
     const { agent: remappedAgent, warnings } = await remapAgentMcpTools(agent)

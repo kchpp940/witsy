@@ -1,6 +1,6 @@
 
 import { App } from 'electron'
-import { SourceType, DocumentQueueItem, DocRepoQueryResponseItem, DocRepoListener, AddDocumentOptions, DocRepoProcessProgress, ProcessingProgress } from 'types/rag'
+import { SourceType, DocumentQueueItem, DocRepoQueryResponseItem, DocRepoListener, AddDocumentOptions } from 'types/rag'
 import { emitIpcEventToAll } from '../window'
 import { docrepoFilePath } from './utils'
 import DocumentBaseImpl from './docbase'
@@ -656,77 +656,10 @@ export default class DocumentRepository {
     }
   }
 
-  private createProgressCallback(queueItem: DocumentQueueItem): (progress: ProcessingProgress) => void {
-    return (progress: ProcessingProgress) => {
-      // If this is a child item progress, emit a separate progress event for the child
-      if (progress.childUuid) {
-        const childPayload: DocRepoProcessProgress = {
-          uuid: progress.childUuid,
-          baseId: queueItem.baseId,
-          stage: progress.stage,
-          progress: progress.progress,
-          totalChunks: progress.totalChunks,
-          processedChunks: progress.processedChunks
-        }
-        emitIpcEventToAll('docrepo-process-item-progress', childPayload)
-        
-        // Also emit a start event for the child when it begins processing (progress 0 and parsing stage)
-        if (progress.progress === 0 && progress.stage === 'parsing') {
-          const childQueueItem: DocumentQueueItem = {
-            uuid: progress.childUuid,
-            baseId: queueItem.baseId,
-            type: progress.childType || 'file',
-            origin: progress.childOrigin || '',
-            title: progress.childTitle,
-            parentDocId: queueItem.uuid,
-            operation: queueItem.operation,
-            fromUserAction: queueItem.fromUserAction,
-            taskId: queueItem.taskId,
-            opts: queueItem.opts
-          }
-          emitIpcEventToAll('docrepo-process-item-start', childQueueItem)
-        }
-        
-        // Also emit done event for child when it completes
-        if (progress.stage === 'completed') {
-          const childQueueItem: DocumentQueueItem = {
-            uuid: progress.childUuid,
-            baseId: queueItem.baseId,
-            type: progress.childType || 'file',
-            origin: progress.childOrigin || '',
-            title: progress.childTitle,
-            parentDocId: queueItem.uuid,
-            operation: queueItem.operation,
-            fromUserAction: queueItem.fromUserAction,
-            taskId: queueItem.taskId,
-            opts: queueItem.opts
-          }
-          emitIpcEventToAll('docrepo-process-item-done', childQueueItem)
-        }
-      }
-      
-      // Always emit parent progress event
-      const payload: DocRepoProcessProgress = {
-        uuid: queueItem.uuid,
-        baseId: queueItem.baseId,
-        stage: progress.stage,
-        progress: progress.progress,
-        totalChunks: progress.totalChunks,
-        processedChunks: progress.processedChunks,
-        totalItems: progress.totalItems,
-        processedItems: progress.processedItems
-      }
-      emitIpcEventToAll('docrepo-process-item-progress', payload)
-    }
-  }
-
   private async processAddOperation(queueItem: DocumentQueueItem, base: DocumentBaseImpl): Promise<void> {
     
     // get abort controller for this task
     const abortController = queueItem.taskId ? this.activeProcessingTasks.get(queueItem.taskId) : undefined
-
-    // create progress callback that emits IPC events
-    const onProgress = this.createProgressCallback(queueItem)
 
     if (queueItem.parentDocId) {
       // First, find and add the child to the parent's items if not already there
@@ -741,15 +674,13 @@ export default class DocumentRepository {
       await base.processChildDocumentSource(queueItem.uuid, queueItem.type, queueItem.origin, {
         ...queueItem.opts,
         callback: () => this.save(),
-        abortSignal: abortController?.signal,
-        onProgress
+        abortSignal: abortController?.signal
       })
     } else {
       await base.addDocumentSource(queueItem.uuid, queueItem.type, queueItem.origin, {
         ...queueItem.opts,
         callback: () => this.save(),
-        abortSignal: abortController?.signal,
-        onProgress
+        abortSignal: abortController?.signal
       })
     }
   }
@@ -768,23 +699,18 @@ export default class DocumentRepository {
     // get abort controller for this task
     const abortController = queueItem.taskId ? this.activeProcessingTasks.get(queueItem.taskId) : undefined
 
-    // create progress callback that emits IPC events
-    const onProgress = this.createProgressCallback(queueItem)
-
     // For updates, we essentially re-add the document
     if (queueItem.parentDocId) {
       await base.processChildDocumentSource(queueItem.uuid, queueItem.type, queueItem.origin, {
         ...queueItem.opts,
         callback: () => this.save(),
-        abortSignal: abortController?.signal,
-        onProgress
+        abortSignal: abortController?.signal
       })
     } else {
       await base.addDocumentSource(queueItem.uuid, queueItem.type, queueItem.origin, {
         ...queueItem.opts,
         callback: () => this.save(),
-        abortSignal: abortController?.signal,
-        onProgress
+        abortSignal: abortController?.signal
       })
     }
   }

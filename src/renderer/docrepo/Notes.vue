@@ -16,7 +16,7 @@
             <div class="text">{{ note.title }}</div>
           </div>
           <div class="actions">
-            <div class="tag info" v-if="isItemProcessing(note.uuid)">Indexing</div>
+            <div class="tag info" v-if="processingItems.includes(note.uuid)">Indexing</div>
             <div class="tag success" v-else>Ready</div>
             <PencilIcon
               class="icon edit"
@@ -58,7 +58,7 @@ const props = defineProps<{
 }>()
 
 // use composable for IPC events
-const { isItemProcessing } = useDocRepoEvents('text')
+const { loading, processingItems } = useDocRepoEvents('text')
 
 // internal state
 const noteEditorRef = ref<InstanceType<typeof NoteEditor> | null>(null)
@@ -77,15 +77,19 @@ const onAddNote = () => {
 
 const onNoteSave = async (noteData: { title: string, content: string }) => {
   if (!props.selectedRepo) return
+  // Use the new API with explicit title parameter
+  loading.value = true
   try {
     await window.api.docrepo.addDocument(props.selectedRepo.uuid, 'text', noteData.content, { title: noteData.title, skipSizeCheck: true })
   } catch (error) {
     console.error('Error adding note:', error)
+    loading.value = false
   }
 }
 
 const onNoteUpdate = async (updateData: { note: DocumentSource, title: string, content: string }) => {
   if (!props.selectedRepo) return
+  loading.value = true
   try {
     // First remove the old document
     await window.api.docrepo.removeDocument(props.selectedRepo.uuid, updateData.note.uuid)
@@ -93,6 +97,7 @@ const onNoteUpdate = async (updateData: { note: DocumentSource, title: string, c
     await window.api.docrepo.addDocument(props.selectedRepo.uuid, 'text', updateData.content, { title: updateData.title, skipSizeCheck: true })
   } catch (error) {
     console.error('Error updating note:', error)
+    loading.value = false
   }
 }
 
@@ -110,10 +115,12 @@ const onDelNote = (note: DocumentSource) => {
     showCancelButton: true,
   }).then(async (result) => {
     if (result.isConfirmed) {
+      loading.value = true
       try {
         await window.api.docrepo.removeDocument(props.selectedRepo.uuid, note.uuid)
       } catch (error) {
         console.error('Error removing note:', error)
+        loading.value = false
       }
     }
   })

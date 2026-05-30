@@ -2,6 +2,7 @@ import { vi, test, expect, describe, beforeAll } from 'vitest'
 import type { McpTool } from '@/types/mcp'
 import * as toolSelection from '@renderer/utils/tool_selection'
 import { useWindowMock } from '@tests/mocks/window'
+import { useMcpState } from '@composables/useMcpState'
 
 // Mock dependencies
 vi.mock('@services/plugins/plugins', () => {
@@ -183,33 +184,33 @@ describe('tool_selection', () => {
 
   describe('serverToolsStatus', () => {
     test('should return "all" when toolSelection is null', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const result = toolSelection.serverToolsStatus(servers, null, servers[0])
       expect(result).toBe('all')
     })
 
     test('should return "none" when toolSelection is empty', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const result = toolSelection.serverToolsStatus(servers, [], servers[0])
       expect(result).toBe('none')
     })
 
     test('should return "all" when all server tools are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const serverTools = ['tool1', 'tool2']
       const result = toolSelection.serverToolsStatus(servers, serverTools, servers[0])
       expect(result).toBe('all')
     })
 
     test('should return "some" when some server tools are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const someServerTools = ['tool1']
       const result = toolSelection.serverToolsStatus(servers, someServerTools, servers[0])
       expect(result).toBe('some')
     })
 
     test('should return "none" when no server tools are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const noServerTools = ['web_search', 'filesystem_list'] // Plugin tools only
       const result = toolSelection.serverToolsStatus(servers, noServerTools, servers[0])
       expect(result).toBe('none')
@@ -218,28 +219,28 @@ describe('tool_selection', () => {
 
   describe('serverToolStatus', () => {
     test('should return "all" when toolSelection is null', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const result = toolSelection.serverToolStatus(servers, null, servers[0], tool)
       expect(result).toBe('all')
     })
 
     test('should return "none" when toolSelection is empty', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const result = toolSelection.serverToolStatus(servers, [], servers[0], tool)
       expect(result).toBe('none')
     })
 
     test('should return "all" when tool is selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const result = toolSelection.serverToolStatus(servers, ['tool1', 'web_search'], servers[0], tool)
       expect(result).toBe('all')
     })
 
     test('should return "none" when tool is not selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const result = toolSelection.serverToolStatus(servers, ['tool2', 'web_search'], servers[0], tool)
       expect(result).toBe('none')
@@ -329,28 +330,28 @@ describe('tool_selection', () => {
 
   describe('handleAllServerToolsToggle', () => {
     test('should unselect all server tools when all are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const allSelected = ['web_search', 'tool1', 'tool2', 'tool3', 'tool4']
       const result = await toolSelection.handleAllServerToolsToggle(allSelected, servers[0])
       expect(result).toEqual(['web_search', 'tool3', 'tool4'])
     })
 
     test('should select all server tools when none are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const noneSelected = ['web_search', 'tool3', 'tool4']
       const result = await toolSelection.handleAllServerToolsToggle(noneSelected, servers[0])
       expect(result).toEqual(['web_search', 'tool3', 'tool4', 'tool1', 'tool2'])
     })
 
     test('should select all server tools when some are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const someSelected = ['web_search', 'tool1', 'tool3', 'tool4']
       const result = await toolSelection.handleAllServerToolsToggle(someSelected, servers[0])
       expect(result).toEqual(['web_search', 'tool3', 'tool4', 'tool1', 'tool2'])
     })
 
     test('should handle null selection', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const result = await toolSelection.handleAllServerToolsToggle(null, servers[0])
       expect(result).toEqual(['web_search', 'filesystem_list', 'filesystem_read', 'filesystem_write', 'tool3', 'tool4'])
     })
@@ -358,7 +359,7 @@ describe('tool_selection', () => {
 
   describe('handleServerToolToggle', () => {
     test('should add tool when not selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const selection = ['web_search', 'tool2']
       const result = await toolSelection.handleServerToolToggle(selection, servers[0], tool)
@@ -366,7 +367,7 @@ describe('tool_selection', () => {
     })
 
     test('should remove tool when selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const selection = ['web_search', 'tool1', 'tool2']
       const result = await toolSelection.handleServerToolToggle(selection, servers[0], tool)
@@ -374,14 +375,14 @@ describe('tool_selection', () => {
     })
 
     test('should handle null selection by removing tool', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const result = await toolSelection.handleServerToolToggle(null, servers[0], tool)
       expect(result).toEqual(['web_search', 'filesystem_list', 'filesystem_read', 'filesystem_write', 'tool2', 'tool3', 'tool4'])
     })
 
     test('should return null when all tools end up selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const tool: McpTool = { function: 'tool1', name: 'tool1', description: 'description1' }
       const selection = ['web_search', 'filesystem_list', 'filesystem_read', 'filesystem_write', 'tool2', 'tool3', 'tool4']
       const result = await toolSelection.handleServerToolToggle(selection, servers[0], tool)
@@ -576,27 +577,27 @@ describe('tool_selection', () => {
 
   describe('handleSelectAllServerTools', () => {
     test('should return null when selection is null (all already selected)', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const result = await toolSelection.handleSelectAllServerTools(null, servers[0])
       expect(result).toBeNull()
     })
 
     test('should add missing server tools to selection', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const selection = ['web_search', 'tool1', 'tool3', 'tool4']
       const result = await toolSelection.handleSelectAllServerTools(selection, servers[0])
       expect(result).toEqual(['web_search', 'tool1', 'tool3', 'tool4', 'tool2'])
     })
 
     test('should not duplicate existing tools', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const selection = ['web_search', 'tool1', 'tool2']
       const result = await toolSelection.handleSelectAllServerTools(selection, servers[0])
       expect(result).toEqual(['web_search', 'tool1', 'tool2'])
     })
 
     test('should return null when all tools end up selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const selection = ['web_search', 'filesystem_list', 'filesystem_read', 'filesystem_write', 'tool3', 'tool4']
       const result = await toolSelection.handleSelectAllServerTools(selection, servers[0])
       expect(result).toBeNull()
@@ -604,13 +605,13 @@ describe('tool_selection', () => {
 
     describe('with filtering', () => {
       test('should return null when selection is null and no visible tools specified', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const result = await toolSelection.handleSelectAllServerTools(null, servers[0], null)
         expect(result).toBeNull()
       })
 
       test('should start with all tools and add only visible server tools when selection is null', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const visibleToolIds = ['tool1'] // only one server tool visible
         const result = await toolSelection.handleSelectAllServerTools(null, servers[0], visibleToolIds)
         // Should return null because all tools end up selected (starts with all tools, tool1_1 already included)
@@ -618,7 +619,7 @@ describe('tool_selection', () => {
       })
 
       test('should add only visible server tools to existing selection', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool3', 'tool4']
         const visibleToolIds = ['tool1'] // only tool1_1 visible
         const result = await toolSelection.handleSelectAllServerTools(selection, servers[0], visibleToolIds)
@@ -626,7 +627,7 @@ describe('tool_selection', () => {
       })
 
       test('should add multiple visible server tools to existing selection', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search']
         const visibleToolIds = ['tool1', 'tool2'] // both server tools visible
         const result = await toolSelection.handleSelectAllServerTools(selection, servers[0], visibleToolIds)
@@ -634,7 +635,7 @@ describe('tool_selection', () => {
       })
 
       test('should not duplicate existing server tools when filtering', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool1']
         const visibleToolIds = ['tool1', 'tool2'] // both server tools visible
         const result = await toolSelection.handleSelectAllServerTools(selection, servers[0], visibleToolIds)
@@ -642,7 +643,7 @@ describe('tool_selection', () => {
       })
 
       test('should return existing selection when no visible server tools match', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool3']
         const visibleToolIds = ['nonexistent'] // no matching tools
         const result = await toolSelection.handleSelectAllServerTools(selection, servers[0], visibleToolIds)
@@ -650,7 +651,7 @@ describe('tool_selection', () => {
       })
 
       test('should handle empty visible tools array', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool3']
         const visibleToolIds: string[] = []
         const result = await toolSelection.handleSelectAllServerTools(selection, servers[0], visibleToolIds)
@@ -661,20 +662,20 @@ describe('tool_selection', () => {
 
   describe('handleUnselectAllServerTools', () => {
     test('should remove all server tools from selection', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const selection = ['web_search', 'tool1', 'tool2', 'tool3', 'tool4']
       const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0])
       expect(result).toEqual(['web_search', 'tool3', 'tool4'])
     })
 
     test('should handle null selection by getting all tools first then removing server tools', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const result = await toolSelection.handleUnselectAllServerTools(null, servers[0])
       expect(result).toEqual(['web_search', 'filesystem_list', 'filesystem_read', 'filesystem_write', 'tool3', 'tool4'])
     })
 
     test('should return empty array when only server tools are selected', async () => {
-      const servers = await window.api.mcp.getAllServersWithTools()
+      const servers = useMcpState().getServersWithTools()
       const selection = ['tool1', 'tool2']
       const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0])
       expect(result).toEqual([])
@@ -682,14 +683,14 @@ describe('tool_selection', () => {
 
     describe('with filtering', () => {
       test('should remove all server tools when visibleToolIds is null', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool1', 'tool2', 'tool3', 'tool4']
         const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0], null)
         expect(result).toEqual(['web_search', 'tool3', 'tool4'])
       })
 
       test('should remove only visible server tools from selection', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool1', 'tool2', 'tool3']
         const visibleToolIds = ['tool1'] // only tool1_1 visible
         const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0], visibleToolIds)
@@ -697,7 +698,7 @@ describe('tool_selection', () => {
       })
 
       test('should remove multiple visible server tools from selection', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool1', 'tool2', 'tool3']
         const visibleToolIds = ['tool1', 'tool2'] // both server tools visible
         const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0], visibleToolIds)
@@ -705,14 +706,14 @@ describe('tool_selection', () => {
       })
 
       test('should handle null selection and visible tools by removing only visible server tools', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const visibleToolIds = ['tool1'] // only tool1_1 visible
         const result = await toolSelection.handleUnselectAllServerTools(null, servers[0], visibleToolIds)
         expect(result).toEqual(['web_search', 'filesystem_list', 'filesystem_read', 'filesystem_write', 'tool2', 'tool3', 'tool4'])
       })
 
       test('should return selection unchanged when no visible server tools match', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool1', 'tool2', 'tool3']
         const visibleToolIds = ['nonexistent'] // no matching tools
         const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0], visibleToolIds)
@@ -720,7 +721,7 @@ describe('tool_selection', () => {
       })
 
       test('should handle empty visible tools array', async () => {
-        const servers = await window.api.mcp.getAllServersWithTools()
+        const servers = useMcpState().getServersWithTools()
         const selection = ['web_search', 'tool1', 'tool2', 'tool3']
         const visibleToolIds: string[] = []
         const result = await toolSelection.handleUnselectAllServerTools(selection, servers[0], visibleToolIds)

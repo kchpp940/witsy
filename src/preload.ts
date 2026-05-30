@@ -2,7 +2,7 @@
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
 import { contextBridge, ipcRenderer } from 'electron';
-import { LlmChunk, PluginTool } from 'multi-llm-ts';
+import { LlmChunk } from 'multi-llm-ts';
 import * as IPC from './ipc_consts';
 import { Size } from './main/computer';
 import Agent from './models/agent';
@@ -12,7 +12,7 @@ import { Application, RunCommandParams } from './types/automation';
 import { Configuration } from './types/config';
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './types/file';
 import { ListDirectoryResponse } from './types/filesystem';
-import { McpServer, McpStatus, McpTool } from './types/mcp';
+import { McpServer, McpState } from './types/mcp';
 import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './types/rag';
 import { SkillFileReadResult, SkillInstallResult, SkillSaveResult, Skill, SkillUninstallResult } from './types/skills';
 import { Workspace, WorkspaceHeader } from './types/workspace';
@@ -235,20 +235,16 @@ contextBridge.exposeInMainWorld(
     },
     mcp: {
       isAvailable: (): boolean => { return ipcRenderer.sendSync(IPC.MCP.IS_AVAILABLE) },
-      getServers: (): McpServer[] => { return ipcRenderer.sendSync(IPC.MCP.GET_SERVERS) },
       editServer: (server: McpServer): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.EDIT_SERVER, JSON.stringify(server)) },
       deleteServer: (uuid: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.DELETE_SERVER, uuid)},
       getInstallCommand: (registry: string, server: string): string => { return ipcRenderer.sendSync(IPC.MCP.GET_INSTALL_COMMAND, { registry, server }) },
       installServer: (registry: string, server: string, apiKey: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.INSTALL_SERVER, { registry, server, apiKey }) }, 
       reload: (): Promise<void> => { return ipcRenderer.invoke(IPC.MCP.RELOAD) },
       restartServer: (uuid: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.RESTART_SERVER, uuid) },
-      getStatus: (): McpStatus|null => { return ipcRenderer.sendSync(IPC.MCP.GET_STATUS) },
-      getAllServersWithTools: (): Promise<Array<{ server: McpServer; tools: McpTool[] }>> => { return ipcRenderer.invoke(IPC.MCP.GET_ALL_SERVERS_WITH_TOOLS) },
-      getServerTools: (uuid: string): Promise<McpTool[]> => { return ipcRenderer.invoke(IPC.MCP.GET_SERVER_TOOLS, uuid) },
-      getLlmTools: (): Promise<PluginTool[]> => { return ipcRenderer.invoke(IPC.MCP.GET_LLM_TOOLS) },
+      getState: (): McpState => { return ipcRenderer.sendSync(IPC.MCP.GET_STATE) },
+      setOAuthPending: (serverUuid: string, pending: boolean): void => { ipcRenderer.send(IPC.MCP.SET_OAUTH_PENDING, serverUuid, pending) },
       callTool: (name: string, parameters: anyDict, signalId?: string): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.CALL_TOOL, { name, parameters, signalId }) },
       cancelTool: (signalId: string): void => { ipcRenderer.send(IPC.MCP.CANCEL_TOOL, signalId) },
-      originalToolName(name: string): string { return ipcRenderer.sendSync(IPC.MCP.ORIGINAL_TOOL_NAME, name) },
       detectOAuth: (type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.DETECT_OAUTH, { type, url, headers }) },
       startOAuthFlow: (type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string> => { return ipcRenderer.invoke(IPC.MCP.START_OAUTH_FLOW, JSON.stringify({ type, url, clientMetadata, clientCredentials })) },
       completeOAuthFlow: (serverUuid: string, authCode: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.COMPLETE_OAUTH_FLOW, JSON.stringify({ serverUuid, authCode })) },

@@ -193,20 +193,16 @@ export const INTERPRETER = {
 
 export const MCP = {
   IS_AVAILABLE: 'mcp-is-available',
-  GET_SERVERS: 'mcp-get-servers',
   EDIT_SERVER: 'mcp-edit-server',
   DELETE_SERVER: 'mcp-delete-server',
   GET_INSTALL_COMMAND: 'mcp-get-install-command',
   INSTALL_SERVER: 'mcp-install-server',
   RELOAD: 'mcp-reload',
   RESTART_SERVER: 'mcp-restart-server',
-  GET_STATUS: 'mcp-get-status',
-  GET_ALL_SERVERS_WITH_TOOLS: 'mcp-get-all-servers-with-tools',
-  GET_SERVER_TOOLS: 'mcp-get-server-tools',
-  GET_LLM_TOOLS: 'mcp-get-tools',
+  GET_STATE: 'mcp-get-state',
+  SET_OAUTH_PENDING: 'mcp-set-oauth-pending',
   CALL_TOOL: 'mcp-call-tool',
   CANCEL_TOOL: 'mcp-cancel-tool',
-  ORIGINAL_TOOL_NAME: 'mcp-original-tool-name',
   DETECT_OAUTH: 'mcp-detect-oauth',
   START_OAUTH_FLOW: 'mcp-start-oauth-flow',
   COMPLETE_OAUTH_FLOW: 'mcp-complete-oauth-flow',
@@ -357,7 +353,6 @@ export type IpcSignal =
   | 'docrepo-model-downloaded'    // Embedding model downloaded
   | 'docrepo-process-item-start'  // Doc processing started
   | 'docrepo-process-item-done'   // Doc processing completed
-  | 'docrepo-process-item-progress' // Doc processing progress update
   | 'docrepo-add-document-done'   // Document added successfully
   | 'docrepo-add-document-error'  // Document add failed
   | 'docrepo-del-document-done'   // Document deleted

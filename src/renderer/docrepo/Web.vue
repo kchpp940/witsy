@@ -17,9 +17,9 @@
             <div class="subtext" v-if="resource.type === 'sitemap'">{{ t('docRepo.web.pagesCount', { count: docSourceCount(resource) }) }}</div>
           </div>
           <div class="actions">
-            <div class="tag info" v-if="isItemProcessing(resource.uuid)">Indexing</div>
+            <div class="tag info" v-if="processingItems.includes(resource.uuid)">Indexing</div>
             <div class="tag success" v-else>Ready</div>
-            <RefreshCwIcon v-if="!isItemProcessing(resource.uuid)"
+            <RefreshCwIcon v-if="!processingItems.includes(resource.uuid)"
               class="icon refresh"
               v-tooltip="{ text: t('docRepo.web.tooltips.refresh'), position: 'left' }"
               @click="onRefresh(resource)"
@@ -58,7 +58,7 @@ const props = defineProps<{
 }>()
 
 // use composable for IPC events
-const { isItemProcessing } = useDocRepoEvents('url')
+const { loading, processingItems } = useDocRepoEvents('url')
 
 const webResources = computed(() => {
   return props.selectedRepo.documents.filter(doc => ['url', 'sitemap'].includes(doc.type))
@@ -94,10 +94,12 @@ const onAddUrl = async () => {
   })
 
   if (result.isConfirmed && result.value) {
+    loading.value = true
     try {
       await window.api.docrepo.addDocument(props.selectedRepo.uuid, 'url', result.value)
     } catch (error) {
       console.error('Error adding URL:', error)
+      loading.value = false
     }
   }
 }
@@ -120,22 +122,26 @@ const onAddWebsite = async () => {
   })
 
   if (result.isConfirmed && result.value) {
+    loading.value = true
     try {
       await window.api.docrepo.addDocument(props.selectedRepo.uuid, 'sitemap', result.value)
     } catch (error) {
       console.error('Error adding website:', error)
+      loading.value = false
     }
   }
 }
 
 const onRefresh = async (resource: DocumentSource) => {
   if (!props.selectedRepo) return
+  loading.value = true
   try {
     // Remove and re-add to refresh content (same pattern as Notes)
     await window.api.docrepo.removeDocument(props.selectedRepo.uuid, resource.uuid)
     await window.api.docrepo.addDocument(props.selectedRepo.uuid, resource.type, resource.origin)
   } catch (error) {
     console.error('Error refreshing resource:', error)
+    loading.value = false
   }
 }
 
@@ -148,10 +154,12 @@ const onDelete = (resource: DocumentSource) => {
     showCancelButton: true,
   }).then(async (result) => {
     if (result.isConfirmed) {
+      loading.value = true
       try {
         await window.api.docrepo.removeDocument(props.selectedRepo.uuid, resource.uuid)
       } catch (error) {
         console.error('Error removing resource:', error)
+        loading.value = false
       }
     }
   })

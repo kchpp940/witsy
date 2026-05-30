@@ -1,7 +1,8 @@
 import type { ToolSelection } from 'types/llm'
-import type { McpServer, McpServerWithTools, McpTool } from 'types/mcp'
+import type { McpServer, McpServerEntry, McpTool } from 'types/mcp'
 import type { MenuItem } from 'types/menu'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { useMcpState } from '@composables/useMcpState'
 import { t } from '@services/i18n'
 import { enabledPlugins } from '@services/plugins/plugins'
 import { store } from '@services/store'
@@ -16,15 +17,17 @@ export interface UseToolsMenuOptions {
 export function useToolsMenu(options: UseToolsMenuOptions) {
   const { toolSelection, contextMenuRef, emit } = options
 
-  // Reactive data
+  const { state: mcpState } = useMcpState()
+  const mcpServersWithTools = computed<McpServerEntry[]>(() =>
+    mcpState.servers.filter(s => s.health === 'running')
+  )
+
   const allPluginsTools = ref<ToolSelection>([])
-  const mcpServersWithTools = ref<McpServerWithTools[]>([])
   const pluginsStatusComputed = ref<ts.ToolStatus>('all')
   const enabledPluginsList = ref<string[]>([])
 
   onMounted(async () => {
     allPluginsTools.value = await ts.allPluginsTools()
-    mcpServersWithTools.value = await window.api.mcp.getAllServersWithTools()
     enabledPluginsList.value = await enabledPlugins(store.config)
 
     watch(() => toolSelection.value, async () => {
@@ -32,16 +35,15 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
     }, { deep: true, immediate: true })
   })
 
-  // Status helpers
   const pluginStatus = (pluginName: string): ts.ToolStatus => {
     return ts.pluginStatus(toolSelection.value, pluginName)
   }
 
-  const serverToolsStatus = (server: McpServerWithTools): ts.ToolStatus => {
+  const serverToolsStatus = (server: McpServerEntry): ts.ToolStatus => {
     return ts.serverToolsStatus(mcpServersWithTools.value, toolSelection.value, server)
   }
 
-  const serverToolStatus = (server: McpServerWithTools, tool: McpTool): ts.ToolStatus => {
+  const serverToolStatus = (server: McpServerEntry, tool: McpTool): ts.ToolStatus => {
     return ts.serverToolStatus(mcpServersWithTools.value, toolSelection.value, server, tool)
   }
 
@@ -49,7 +51,6 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
     return server.label || server.command || server.url || 'Unknown Server'
   }
 
-  // Event handlers
   const handleSelectAllTools = () => {
     const visibleIds = contextMenuRef.value?.getVisibleItemIds() || null
     emit('selectAllTools', visibleIds)
@@ -70,12 +71,12 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
     emit('unselectAllPlugins', visibleIds)
   }
 
-  const handleSelectAllServerTools = (server: McpServerWithTools) => {
+  const handleSelectAllServerTools = (server: McpServerEntry) => {
     const visibleIds = contextMenuRef.value?.getVisibleItemIds() || null
     emit('selectAllServerTools', server, visibleIds)
   }
 
-  const handleUnselectAllServerTools = (server: McpServerWithTools) => {
+  const handleUnselectAllServerTools = (server: McpServerEntry) => {
     const visibleIds = contextMenuRef.value?.getVisibleItemIds() || null
     emit('unselectAllServerTools', server, visibleIds)
   }
@@ -88,19 +89,17 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
     emit('pluginToggle', pluginName)
   }
 
-  const handleServerToolsClick = (server: McpServerWithTools) => {
+  const handleServerToolsClick = (server: McpServerEntry) => {
     emit('allServerToolsToggle', server)
   }
 
-  const handleServerToolClick = (server: McpServerWithTools, tool: McpTool) => {
+  const handleServerToolClick = (server: McpServerEntry, tool: McpTool) => {
     emit('serverToolToggle', server, tool)
   }
 
-  // Generate menu items
   const menuItems = computed<MenuItem[]>(() => {
     const items: MenuItem[] = []
 
-    // Plugins submenu
     const pluginsSubmenu: MenuItem[] = enabledPluginsList.value.map(plugin => ({
       id: plugin,
       label: t(`settings.plugins.${plugin}.title`),
@@ -133,7 +132,6 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
       cssClass: 'plugin-group',
     })
 
-    // MCP server tools submenus
     mcpServersWithTools.value.forEach(serverWithTools => {
       if (serverWithTools.tools.length === 0) return
 
@@ -173,7 +171,6 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
     return items
   })
 
-  // Footer items for the main tools menu
   const footerItems = computed<MenuItem[]>(() => [
     {
       id: 'tools-select-all',
@@ -188,23 +185,19 @@ export function useToolsMenu(options: UseToolsMenuOptions) {
   ])
 
   return {
-    // Menu structure
     menuItems,
     footerItems,
     showFilter: true,
 
-    // Data
     allPluginsTools,
     mcpServersWithTools,
     pluginsStatusComputed,
 
-    // Status helpers
     pluginStatus,
     serverToolsStatus,
     serverToolStatus,
     getServerDisplayName,
 
-    // Event handlers
     handleSelectAllTools,
     handleUnselectAllTools,
     handleSelectAllPlugins,

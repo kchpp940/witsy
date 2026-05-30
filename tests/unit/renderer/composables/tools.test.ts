@@ -16,7 +16,6 @@ describe('tools composable', () => {
 
   test('getAllAvailableTools returns catalog structure', async () => {
     const { getAllAvailableTools } = useTools()
-    vi.mocked(window.api.mcp.getAllServersWithTools).mockResolvedValueOnce([])
 
     const catalog = await getAllAvailableTools(store.config)
 
@@ -30,21 +29,6 @@ describe('tools composable', () => {
 
   test('getAllAvailableTools includes MCP tools', async () => {
     const { getAllAvailableTools } = useTools()
-    vi.mocked(window.api.mcp.getAllServersWithTools).mockResolvedValueOnce([
-      {
-        uuid: 'server1',
-        registryId: 'test-server',
-        state: 'enabled',
-        type: 'stdio',
-        command: 'node',
-        url: 'test.js',
-        toolSelection: null,
-        tools: [
-          { uuid: 'tool1', name: 'mcp_tool_1', description: 'Test tool 1' },
-          { uuid: 'tool2', name: 'mcp_tool_2', description: 'Test tool 2' }
-        ]
-      }
-    ])
 
     const catalog = await getAllAvailableTools(store.config)
 
@@ -53,7 +37,6 @@ describe('tools composable', () => {
 
   test('getToolsForGeneration returns string description', async () => {
     const { getToolsForGeneration } = useTools()
-    vi.mocked(window.api.mcp.getAllServersWithTools).mockResolvedValueOnce([])
 
     const result = await getToolsForGeneration(store.config)
 
@@ -63,20 +46,6 @@ describe('tools composable', () => {
 
   test('getToolsForGeneration includes MCP tools in description', async () => {
     const { getToolsForGeneration } = useTools()
-    vi.mocked(window.api.mcp.getAllServersWithTools).mockResolvedValueOnce([
-      {
-        uuid: 'server1',
-        registryId: 'test-server',
-        state: 'enabled',
-        type: 'stdio',
-        command: 'node',
-        url: 'test.js',
-        toolSelection: null,
-        tools: [
-          { uuid: 'tool1', name: 'mcp_tool_1', description: 'Test tool 1' }
-        ]
-      }
-    ])
 
     const result = await getToolsForGeneration(store.config)
 
@@ -87,7 +56,6 @@ describe('tools composable', () => {
 
   test('getToolsForGeneration includes built-in tools', async () => {
     const { getToolsForGeneration } = useTools()
-    vi.mocked(window.api.mcp.getAllServersWithTools).mockResolvedValueOnce([])
 
     const result = await getToolsForGeneration(store.config)
 
@@ -97,7 +65,6 @@ describe('tools composable', () => {
 
   test('getToolIds extracts IDs from catalog', async () => {
     const { getAllAvailableTools, getToolIds } = useTools()
-    vi.mocked(window.api.mcp.getAllServersWithTools).mockResolvedValueOnce([])
 
     const catalog = await getAllAvailableTools(store.config)
     const ids = getToolIds(catalog)

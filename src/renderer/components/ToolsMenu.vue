@@ -17,7 +17,7 @@
 import { computed, ref } from 'vue'
 import { useToolsMenu } from '@composables/useToolsMenu'
 import type { ToolSelection } from 'types/llm'
-import type { McpServerWithTools, McpTool } from 'types/mcp'
+import type { McpServerEntry, McpTool } from 'types/mcp'
 import ContextMenuPlus from './ContextMenuPlus.vue'
 
 // Props
@@ -40,12 +40,12 @@ interface Emits {
   unselectAllTools: [visibleIds?: string[] | null]
   selectAllPlugins: [visibleIds?: string[] | null]
   unselectAllPlugins: [visibleIds?: string[] | null]
-  selectAllServerTools: [server: McpServerWithTools, visibleIds?: string[] | null]
-  unselectAllServerTools: [server: McpServerWithTools, visibleIds?: string[] | null]
+  selectAllServerTools: [server: McpServerEntry, visibleIds?: string[] | null]
+  unselectAllServerTools: [server: McpServerEntry, visibleIds?: string[] | null]
   allPluginsToggle: []
   pluginToggle: [pluginName: string]
-  allServerToolsToggle: [server: McpServerWithTools]
-  serverToolToggle: [server: McpServerWithTools, tool: McpTool]
+  allServerToolsToggle: [server: McpServerEntry]
+  serverToolToggle: [server: McpServerEntry, tool: McpTool]
 }
 
 const emit = defineEmits<Emits>()

@@ -5,7 +5,7 @@ import { AgentRun, AgentRunStatus, AgentRunTrigger } from '@/types/agents'
 import { FilePickParams } from '@/types/file'
 import { ListDirectoryResponse } from '@/types/filesystem'
 import { Command, Expert, ExpertCategory } from '@/types/index'
-import { McpInstallStatus, McpServerWithTools } from '@/types/mcp'
+import { McpInstallStatus } from '@/types/mcp'
 import { DocRepoQueryResponseItem, DocumentBase } from '@/types/rag'
 import { renderMarkdown } from '@main/markdown'
 import Agent from '@models/agent'
@@ -502,50 +502,29 @@ const useWindowMock = (opts?: WindowMockOpts) => {
     },
     mcp: {
       isAvailable: vi.fn(() => true),
-      //@ts-expect-error not sure about the state: 'enabled' complain
-      getServers: vi.fn(() => [
-        { uuid: '1', registryId: '1', state: 'enabled', type: 'stdio', command: 'node', url: 'script.js', cwd: 'cwd1' },
-        { uuid: '2', registryId: '2', state: 'enabled', type: 'sse', url: 'http://localhost:3000' },
-        { uuid: '3', registryId: '3', state: 'disabled', type: 'stdio', command: 'python3', url: 'script.py' },
-        { uuid: 'mcp1', registryId: '@mcp1', state: 'enabled', type: 'stdio', command: 'npx', url: '-y run mcp1.js', cwd: 'cwd2' },
-        { uuid: 'mcp2', registryId: 'mcp2', state: 'disabled', type: 'stdio', command: 'npx', url: '-y run mcp2.js'}
-      ]),
       editServer: vi.fn(async () => true),
       deleteServer: vi.fn(async () => true),
       installServer: vi.fn(async () => 'success' as McpInstallStatus),
       reload: vi.fn(async () => {}),
-      //@ts-expect-error not sure about the state: 'enabled' complain
-      getStatus: vi.fn(() => ({ servers: [
-        { uuid: '1', registryId: '1', state: 'enabled', type: 'stdio', command: 'node', url: 'script.js', tools: [ 'tool1', 'tool2' ] },
-        { uuid: '2', registryId: '2', state: 'enabled', type: 'sse', url: 'http://localhost:3000', tools: [ 'tool3', 'tool4' ] },
-        { uuid: '3', registryId: '3', state: 'enabled', type: 'stdio', command: 'python3', url: 'script.py', tools: null },
-      ], logs: {} })),
-      getAllServersWithTools: vi.fn(async () => [
-        {
-          uuid: '1', registryId: '1', state: 'enabled' as const, type: 'stdio' as const, command: 'node', url: 'script.js', toolSelection: null,
-          tools: [
-            { name: 'tool1', function: 'tool1', description: 'description1' },
-            { name: 'tool2', function: 'tool2', description: 'description2' }
-          ]
-        },
-        {
-          uuid: '2', registryId: '2', state: 'enabled' as const, type: 'sse' as const, url: 'http://localhost:3000', toolSelection: null,
-          tools: [
-            { name: 'tool3', function: 'tool3', description: 'description3' },
-            { name: 'tool4', function: 'tool4', description: 'description4' }
-          ]
-        }
-      ] as unknown as McpServerWithTools[]),
-      getLlmTools: vi.fn(async () => [
-        { name: 'tool1' , description: 'description1', parameters: [] },
-        { name: 'tool2' , description: 'description2', parameters: [] },
-      ]),
+      getState: vi.fn(() => ({ servers: [
+        { uuid: '1', registryId: '1', state: 'enabled', type: 'stdio', command: 'node', url: 'script.js', health: 'running', tools: [
+          { name: 'tool1', function: 'tool1', description: 'description1' },
+          { name: 'tool2', function: 'tool2', description: 'description2' }
+        ], logs: [], lastError: null, oauthState: { status: 'none', configured: false, expiresAt: null, lastRefreshedAt: null, lastRefreshError: null }, cacheState: { status: 'loading', cachedAt: null, staleAt: null, invalidatedAt: null }, toolSelection: null },
+        { uuid: '2', registryId: '2', state: 'enabled', type: 'sse', url: 'http://localhost:3000', health: 'running', tools: [
+          { name: 'tool3', function: 'tool3', description: 'description3' },
+          { name: 'tool4', function: 'tool4', description: 'description4' }
+        ], logs: [], lastError: null, oauthState: { status: 'none', configured: false, expiresAt: null, lastRefreshedAt: null, lastRefreshError: null }, cacheState: { status: 'loading', cachedAt: null, staleAt: null, invalidatedAt: null }, toolSelection: null },
+        { uuid: '3', registryId: '3', state: 'disabled', type: 'stdio', command: 'python3', url: 'script.py', health: 'disabled', tools: [], logs: [], lastError: null, oauthState: { status: 'none', configured: false, expiresAt: null, lastRefreshedAt: null, lastRefreshError: null }, cacheState: { status: 'loading', cachedAt: null, staleAt: null, invalidatedAt: null }, toolSelection: null },
+        { uuid: 'mcp1', registryId: '@mcp1', state: 'enabled', type: 'stdio', command: 'npx', url: '-y run mcp1.js', health: 'failed', tools: [], logs: [], lastError: null, oauthState: { status: 'none', configured: false, expiresAt: null, lastRefreshedAt: null, lastRefreshError: null }, cacheState: { status: 'loading', cachedAt: null, staleAt: null, invalidatedAt: null }, toolSelection: null, cwd: 'cwd2' },
+        { uuid: 'mcp2', registryId: 'mcp2', state: 'disabled', type: 'stdio', command: 'npx', url: '-y run mcp2.js', health: 'disabled', tools: [], logs: [], lastError: null, oauthState: { status: 'none', configured: false, expiresAt: null, lastRefreshedAt: null, lastRefreshError: null }, cacheState: { status: 'loading', cachedAt: null, staleAt: null, invalidatedAt: null }, toolSelection: null },
+      ] })),
       callTool: vi.fn(async (tool: string) => (tool === 'tool2' ? {
         content: [ { text: 'result2' } ],
       } : { result: 'result' })),
-      originalToolName: vi.fn((name: string) => name.replace(/___....$/, '').replace(/_\d$/, '')),
       detectOAuth: vi.fn(async () => ({ requiresOAuth: false })),
       startOAuthFlow: vi.fn(async () => JSON.stringify({ tokens: {}, clientInformation: {}, clientMetadata: {} })),
+      setOAuthPending: vi.fn(),
     },
     anywhere: {
       prompt: vi.fn(),
