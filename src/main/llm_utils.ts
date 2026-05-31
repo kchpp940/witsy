@@ -54,7 +54,7 @@ export class LlmContext {
     global.window = {
       api: {
 
-        platform: process.platform,
+        platform: process.platform as 'win32' | 'darwin' | 'linux',
 
         // @ts-expect-error partial mock
         config: {

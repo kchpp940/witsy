@@ -5,16 +5,10 @@ import { HttpServer } from '@main/http_server'
 import { installHttpTriggers } from '@main/http_triggers'
 import * as window from '@main/window'
 import * as config from '@main/config'
-import * as quickEntry from '@main/quick_entry'
 import PromptAnywhere from '@main/automations/anywhere'
 import Commander from '@main/automations/commander'
 import ReadAloud from '@main/automations/readaloud'
 import Dictation from '@main/automations/dictation'
-
-// Mock quick_entry module
-vi.mock('@main/quick_entry', () => ({
-  executeQuickEntry: vi.fn().mockResolvedValue(true),
-}))
 
 // Mock window module
 vi.mock('@main/window', () => ({
@@ -138,7 +132,7 @@ describe('HTTP Triggers', () => {
 
     await chatHandler(mockReq, mockRes, new URL('http://localhost:8090/api/chat'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, { target: 'chat', params: {} })
+    expect(window.openMainWindow).toHaveBeenCalledWith({ queryParams: { view: 'chat' } })
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'chat' }))
   })
 
@@ -157,7 +151,7 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/scratchpad'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, { target: 'scratchpad' })
+    expect(window.openMainWindow).toHaveBeenCalledWith({ queryParams: { view: 'scratchpad' } })
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'scratchpad' }))
   })
 
@@ -202,7 +196,7 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/settings'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, { target: 'settings', params: {} })
+    expect(window.openSettingsWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'settings' }))
   })
 
@@ -221,7 +215,7 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/studio'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, { target: 'studio' })
+    expect(window.openDesignStudioWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'studio' }))
   })
 
@@ -240,7 +234,7 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/forge'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, { target: 'forge' })
+    expect(window.openAgentForgeWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'forge' }))
   })
 
@@ -259,7 +253,7 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/realtime'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, { target: 'voice-mode' })
+    expect(window.openRealtimeChatWindow).toHaveBeenCalled()
     expect(mockRes.end).toHaveBeenCalledWith(JSON.stringify({ success: true, action: 'realtime' }))
   })
 
@@ -354,9 +348,8 @@ describe('HTTP Triggers', () => {
 
     await handler(mockReq, mockRes, new URL('http://localhost:8090/api/chat?text=Hello%20World'))
 
-    expect(quickEntry.executeQuickEntry).toHaveBeenCalledWith(mockApp, {
-      target: 'chat',
-      params: { text: 'Hello World' }
+    expect(window.openMainWindow).toHaveBeenCalledWith({
+      queryParams: { view: 'chat', text: 'Hello World' }
     })
   })
 

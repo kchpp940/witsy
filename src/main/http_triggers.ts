@@ -6,7 +6,6 @@ import ReadAloud from './automations/readaloud'
 import Dictation from './automations/dictation'
 import { HttpServer } from './http_server'
 import { isHttpEndpointsEnabled, parseParams, sendError, sendJson } from './http_utils'
-import { executeQuickEntry } from './quick_entry'
 import { putCachedText } from './utils'
 import * as window from './window'
 
@@ -31,7 +30,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       const params = await parseParams(req, parsedUrl)
-      executeQuickEntry(app, { target: 'chat', params: { ...(params.text ? { text: params.text } : {}) } })
+      window.openMainWindow({ queryParams: { view: 'chat', ...(params.text ? { text: params.text } : {}) } })
       sendJson(res, { success: true, action: 'chat' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -41,8 +40,8 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
   httpServer.register('/api/scratchpad', async (req, res, parsedUrl) => {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
-      await parseParams(req, parsedUrl)
-      executeQuickEntry(app, { target: 'scratchpad' })
+      await parseParams(req, parsedUrl) // Parse for consistency even if not used
+      window.openMainWindow({ queryParams: { view: 'scratchpad' } })
       sendJson(res, { success: true, action: 'scratchpad' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -52,8 +51,8 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
   httpServer.register('/api/settings', async (req, res, parsedUrl) => {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
-      const params = await parseParams(req, parsedUrl)
-      executeQuickEntry(app, { target: 'settings', params })
+      await parseParams(req, parsedUrl)
+      window.openSettingsWindow()
       sendJson(res, { success: true, action: 'settings' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -64,7 +63,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      executeQuickEntry(app, { target: 'studio' })
+      window.openDesignStudioWindow()
       sendJson(res, { success: true, action: 'studio' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -75,7 +74,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      executeQuickEntry(app, { target: 'forge' })
+      window.openAgentForgeWindow()
       sendJson(res, { success: true, action: 'forge' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)
@@ -86,7 +85,7 @@ export function installHttpTriggers(httpServer: HttpServer, app: App): void {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       await parseParams(req, parsedUrl)
-      executeQuickEntry(app, { target: 'voice-mode' })
+      window.openRealtimeChatWindow()
       sendJson(res, { success: true, action: 'realtime' })
     } catch (error) {
       sendError(res, error instanceof Error ? error.message : 'Internal server error', 500)

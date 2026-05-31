@@ -42,7 +42,7 @@ export default class extends Plugin {
 
     // if not screenshot run it first
     if (parameters.action !== 'screenshot') {
-      const result = window.api.computer.executeAction(parameters as ComputerAction)
+      const result = window.api.computer.executeAction(parameters as ComputerAction) as anyDict | false
       if (result === false) {
         return { content: 'An error occured while executing this action' }
       }

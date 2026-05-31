@@ -99,14 +99,12 @@ import useAppearanceTheme from '@composables/appearance_theme'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { MainWindowMode } from 'types/index'
-import { normalizeHiddenFeatures, isFeatureKey } from 'types/quick_entry'
 import MenuBarItem from './MenuBarItem.vue'
 
 export type MenuBarMode = MainWindowMode | 'scratchpad' | 'computer-use' | 'debug'
 
 const isFeatureHidden = (featureKey: string): boolean => {
-  const normalized = normalizeHiddenFeatures(store.workspace?.hiddenFeatures || [])
-  return normalized.includes(featureKey)
+  return store.workspace?.hiddenFeatures?.includes(featureKey) || false
 }
 
 const hasComputerUse = computed(() => {

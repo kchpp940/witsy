@@ -4,15 +4,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { LlmChunk, PluginTool } from 'multi-llm-ts';
 import * as IPC from './ipc_consts';
+import type { WindowApiShape } from './ipc_consts';
 import { Size } from './main/computer';
 import Agent from './models/agent';
-import { Command, ComputerAction, Expert, ExpertCategory, ExternalApp, LocalSearchResponse, MainWindowMode, NativeShortcut, NetworkRequest, OpenSettingsPayload, anyDict, strDict } from './types';
+import { Command, ComputerAction, Expert, ExpertCategory, ExternalApp, LocalSearchResponse, MainWindowMode, NativeShortcut, NetworkRequest, OpenSettingsPayload, anyDict, strDict, History as AppHistory } from './types';
 import { AgentRun, RunningAgentRuns } from './types/agents';
 import { Application, RunCommandParams } from './types/automation';
 import { Configuration } from './types/config';
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './types/file';
 import { ListDirectoryResponse } from './types/filesystem';
-import { McpServer, McpStatus, McpTool } from './types/mcp';
+import { McpInstallStatus, McpServerWithTools , McpServer, McpStatus, McpTool } from './types/mcp';
 import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './types/rag';
 import { SkillFileReadResult, SkillInstallResult, SkillSaveResult, Skill, SkillUninstallResult } from './types/skills';
 import { Workspace, WorkspaceHeader } from './types/workspace';
@@ -24,11 +25,10 @@ type IpcWrapper = (event: Electron.IpcRendererEvent, value: any) => void
 const ipcListenerRegistry = new Map<string, Map<string, IpcWrapper>>()
 let listenerId = 0
 
-contextBridge.exposeInMainWorld(
-  'api', {
+const preloadApi: WindowApiShape = {
     licensed: true,
-    platform: process.platform,
-    userDataPath: ipcRenderer.sendSync(IPC.APP.GET_APP_PATH),
+    platform: process.platform as 'win32' | 'darwin' | 'linux',
+    userDataPath: ipcRenderer.sendSync(IPC.APP_ROOT.GET_USER_DATA_PATH),
     _on: (signal: string, callback: (value: any) => void): string => {
       const id = `listener_${++listenerId}`
       const wrapper = (_event: Electron.IpcRendererEvent, value: any) => callback(value)
@@ -90,8 +90,8 @@ contextBridge.exposeInMainWorld(
       set(key: string, value: any): void { return ipcRenderer.send(IPC.STORE.SET_VALUE, { key, value }) },
     },
     runAtLogin: {
-      get: (): boolean => { return ipcRenderer.sendSync(IPC.APP.RUN_AT_LOGIN_GET).openAtLogin },
-      set: (state: boolean): void => { return ipcRenderer.send(IPC.APP.RUN_AT_LOGIN_SET, state) }
+      get: (): boolean => { return ipcRenderer.sendSync(IPC.RUN_AT_LOGIN.GET).openAtLogin },
+      set: (state: boolean): void => { return ipcRenderer.send(IPC.RUN_AT_LOGIN.SET, state) }
     },
     base64: {
       encode: (data: string): string => { return Buffer.from(data).toString('base64') },
@@ -108,7 +108,7 @@ contextBridge.exposeInMainWorld(
       save: (opts: FileSaveParams): string => { return ipcRenderer.sendSync(IPC.FILE.SAVE_FILE, JSON.stringify(opts)) },
       download: (opts: FileDownloadParams): string => { return ipcRenderer.sendSync(IPC.FILE.DOWNLOAD, JSON.stringify(opts)) },
       write: (filePath: string, content: string): any => { return ipcRenderer.sendSync(IPC.FILE.WRITE_FILE, filePath, content) },
-      delete: (filepath: string): void => { return ipcRenderer.sendSync(IPC.FILE.DELETE_FILE, filepath) },
+      delete: (filepath: string): boolean => { return ipcRenderer.sendSync(IPC.FILE.DELETE_FILE, filepath) },
       find: (name: string): string => { return ipcRenderer.sendSync(IPC.FILE.FIND_PROGRAM, name) },
       findFiles: (basePath: string, pattern: string, maxResults?: number): Promise<string[]> => { return ipcRenderer.invoke(IPC.FILE.FIND_FILES, basePath, pattern, maxResults) },
       listDirectory: (dirPath: string, includeHidden?: boolean): ListDirectoryResponse => { return ipcRenderer.sendSync(IPC.FILE.LIST_DIRECTORY, dirPath, includeHidden) },
@@ -138,8 +138,8 @@ contextBridge.exposeInMainWorld(
       save: (data: Configuration) => { return ipcRenderer.send(IPC.CONFIG.SAVE, JSON.stringify(data)) },
     },
     history: {
-      load: (workspaceId: string): History => { return JSON.parse(ipcRenderer.sendSync(IPC.HISTORY.LOAD, workspaceId)) },
-      save: (workspaceId: string, data: History) => { return ipcRenderer.send(IPC.HISTORY.SAVE, JSON.stringify({ workspaceId, history: data })) },
+      load: (workspaceId: string): AppHistory => { return JSON.parse(ipcRenderer.sendSync(IPC.HISTORY.LOAD, workspaceId)) },
+      save: (workspaceId: string, data: AppHistory) => { return ipcRenderer.send(IPC.HISTORY.SAVE, JSON.stringify({ workspaceId, history: data })) },
     },
     automation: {
       getText: (id: string): string => { return ipcRenderer.sendSync(IPC.AUTOMATION.GET_TEXT, id) },
@@ -175,8 +175,8 @@ contextBridge.exposeInMainWorld(
       save: (workspaceId: string, experts: Expert[]): void => { return ipcRenderer.send(IPC.EXPERTS.SAVE, JSON.stringify({ workspaceId, experts })) },
       loadCategories: (workspaceId: string): ExpertCategory[] => { return JSON.parse(ipcRenderer.sendSync(IPC.EXPERTS.LOAD_CATEGORIES, workspaceId)) },
       saveCategories: (workspaceId: string, data: ExpertCategory[]): void => { return ipcRenderer.send(IPC.EXPERTS.SAVE_CATEGORIES, JSON.stringify({ workspaceId, categories: data })) },
-      export: (workspaceId: string): void => { return ipcRenderer.sendSync(IPC.EXPERTS.EXPORT, workspaceId) },
-      import: (workspaceId: string): void => { return ipcRenderer.sendSync(IPC.EXPERTS.IMPORT, workspaceId) },
+      export: (workspaceId: string): boolean => { return ipcRenderer.sendSync(IPC.EXPERTS.EXPORT, workspaceId) },
+      import: (workspaceId: string): boolean => { return ipcRenderer.sendSync(IPC.EXPERTS.IMPORT, workspaceId) },
     },
     agents: {
       forge(): void { return ipcRenderer.send(IPC.AGENTS.OPEN_FORGE) },
@@ -231,27 +231,27 @@ contextBridge.exposeInMainWorld(
       pyodide: (code: string): Promise<any> => { return ipcRenderer.invoke(IPC.INTERPRETER.PYODIDE_RUN, code) },
       downloadPyodide: (): Promise<any> => { return ipcRenderer.invoke(IPC.INTERPRETER.PYODIDE_DOWNLOAD) },
       isPyodideCached: (): Promise<boolean> => { return ipcRenderer.invoke(IPC.INTERPRETER.PYODIDE_IS_CACHED) },
-      clearPyodideCache: (): Promise<void> => { return ipcRenderer.invoke(IPC.INTERPRETER.PYODIDE_CLEAR_CACHE) },
+      clearPyodideCache: (): Promise<boolean> => { return ipcRenderer.invoke(IPC.INTERPRETER.PYODIDE_CLEAR_CACHE) },
     },
     mcp: {
       isAvailable: (): boolean => { return ipcRenderer.sendSync(IPC.MCP.IS_AVAILABLE) },
       getServers: (): McpServer[] => { return ipcRenderer.sendSync(IPC.MCP.GET_SERVERS) },
       editServer: (server: McpServer): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.EDIT_SERVER, JSON.stringify(server)) },
       deleteServer: (uuid: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.DELETE_SERVER, uuid)},
-      getInstallCommand: (registry: string, server: string): string => { return ipcRenderer.sendSync(IPC.MCP.GET_INSTALL_COMMAND, { registry, server }) },
-      installServer: (registry: string, server: string, apiKey: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.INSTALL_SERVER, { registry, server, apiKey }) }, 
+      getInstallCommand: (registry: string, server: string): string => { return ipcRenderer.sendSync(IPC.MCP.GET_INSTALL_COMMAND, registry, server) },
+      installServer: (registry: string, server: string, apiKey: string): Promise<McpInstallStatus> => { return ipcRenderer.invoke(IPC.MCP.INSTALL_SERVER, registry, server, apiKey) }, 
       reload: (): Promise<void> => { return ipcRenderer.invoke(IPC.MCP.RELOAD) },
       restartServer: (uuid: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.RESTART_SERVER, uuid) },
       getStatus: (): McpStatus|null => { return ipcRenderer.sendSync(IPC.MCP.GET_STATUS) },
-      getAllServersWithTools: (): Promise<Array<{ server: McpServer; tools: McpTool[] }>> => { return ipcRenderer.invoke(IPC.MCP.GET_ALL_SERVERS_WITH_TOOLS) },
+      getAllServersWithTools: (): Promise<McpServerWithTools[]> => { return ipcRenderer.invoke(IPC.MCP.GET_ALL_SERVERS_WITH_TOOLS) },
       getServerTools: (uuid: string): Promise<McpTool[]> => { return ipcRenderer.invoke(IPC.MCP.GET_SERVER_TOOLS, uuid) },
       getLlmTools: (): Promise<PluginTool[]> => { return ipcRenderer.invoke(IPC.MCP.GET_LLM_TOOLS) },
-      callTool: (name: string, parameters: anyDict, signalId?: string): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.CALL_TOOL, { name, parameters, signalId }) },
+      callTool: (name: string, parameters: anyDict, signalId?: string): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.CALL_TOOL, name, parameters, signalId) },
       cancelTool: (signalId: string): void => { ipcRenderer.send(IPC.MCP.CANCEL_TOOL, signalId) },
       originalToolName(name: string): string { return ipcRenderer.sendSync(IPC.MCP.ORIGINAL_TOOL_NAME, name) },
-      detectOAuth: (type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.DETECT_OAUTH, { type, url, headers }) },
-      startOAuthFlow: (type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string> => { return ipcRenderer.invoke(IPC.MCP.START_OAUTH_FLOW, JSON.stringify({ type, url, clientMetadata, clientCredentials })) },
-      completeOAuthFlow: (serverUuid: string, authCode: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.COMPLETE_OAUTH_FLOW, JSON.stringify({ serverUuid, authCode })) },
+      detectOAuth: (type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any> => { return ipcRenderer.invoke(IPC.MCP.DETECT_OAUTH, type, url, headers) },
+      startOAuthFlow: (type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string> => { return ipcRenderer.invoke(IPC.MCP.START_OAUTH_FLOW, type, url, clientMetadata, clientCredentials) },
+      completeOAuthFlow: (serverUuid: string, authCode: string): Promise<boolean> => { return ipcRenderer.invoke(IPC.MCP.COMPLETE_OAUTH_FLOW, serverUuid, authCode) },
     },
     scratchpad: {
       create: (workspaceId: string, text: string): string => { return ipcRenderer.sendSync(IPC.SCRATCHPAD.CREATE, { workspaceId, text }) },
@@ -355,6 +355,7 @@ contextBridge.exposeInMainWorld(
       setSpellCheckEnabled: (webviewId: number, enabled: boolean): Promise<void> => {
         return ipcRenderer.invoke(IPC.WEBVIEW.SET_SPELL_CHECK, webviewId, enabled)
       },
-    }
-  },
-);
+    },
+} as const
+
+contextBridge.exposeInMainWorld('api', preloadApi)

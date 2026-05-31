@@ -7,7 +7,6 @@ import Dictation from './automations/dictation';
 import AutoUpdater from './autoupdate';
 import { loadSettings } from './config';
 import { useI18n } from './i18n';
-import { executeQuickEntry } from './quick_entry';
 import * as shortcuts from './shortcuts';
 import * as window from './window';
 
@@ -114,7 +113,7 @@ export default class {
       {
         label: t('tray.menu.mainWindow'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.main),
-        click: () => executeQuickEntry(this.app, { target: 'chat' }),
+        click: () => window.openMainWindow({ queryParams: { view: 'chat'} }),
       },
       {
         label: t('tray.menu.quickPrompt'),
@@ -132,22 +131,22 @@ export default class {
       {
         label: t('tray.menu.scratchpad'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.scratchpad),
-        click: () => executeQuickEntry(this.app, { target: 'scratchpad' })
+        click: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } })
       },
       {
         label: t('tray.menu.designStudio'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.studio),
-        click: () => executeQuickEntry(this.app, { target: 'studio' }),
+        click: () => window.openDesignStudioWindow(),
       },
       {
         label: t('tray.menu.audioBooth'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.audioBooth),
-        click: () => executeQuickEntry(this.app, { target: 'booth' }),
+        click: () => window.openAudioBooth(),
       },
       {
         label: t('tray.menu.voiceMode'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.realtime),
-        click: () => executeQuickEntry(this.app, { target: 'voice-mode' }),
+        click: () => window.openRealtimeChatWindow(),
       },
       {
         type: 'separator'
@@ -167,7 +166,7 @@ export default class {
       },
       {
         label: t('tray.menu.settings'),
-        click: () => executeQuickEntry(this.app, { target: 'settings' })
+        click: () => window.openSettingsWindow()
       },
     ])
 
