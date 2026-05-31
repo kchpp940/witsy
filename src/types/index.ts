@@ -1,12 +1,17 @@
 
-import { Attachment as IAttachmentBase, Message as IMessageBase, LlmChunkTool, LlmModelOpts, LlmToolCall, LlmUsage } from 'multi-llm-ts'
+import { Size } from 'electron'
+import { Attachment as IAttachmentBase, Message as IMessageBase, LlmChunk, LlmChunkTool, LlmModelOpts, LlmToolCall, LlmUsage, PluginTool } from 'multi-llm-ts'
+import { Application, RunCommandParams } from './automation'
 import { Configuration } from './config'
-import { FileContents } from './file'
+import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './file'
+import { ListDirectoryResponse } from './filesystem'
 import { ToolSelection } from './llm'
-import { Skill } from './skills'
-import { Workspace } from './workspace'
-import { A2APromptOpts, Agent } from './agents'
-import type { WindowApiShape } from '../ipc_consts'
+import { McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
+import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './rag'
+import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from './skills'
+import { Workspace, WorkspaceHeader } from './workspace'
+import { A2APromptOpts, Agent, AgentRun, RunningAgentRuns } from './agents'
+import { YoutubeVideoInfo } from '../main/youtube'
 
 export type strDict = Record<string, string>
 export type anyDict = Record<string, any>
@@ -340,7 +345,305 @@ export type LocalSearchResult = {
 
 declare global {
   interface Window {
-    api: WindowApiShape
+    api: {
+      licensed: boolean
+      platform: string
+      userDataPath: string
+
+      // do not call these directly, use ipc_listener.ts
+      _on: (signal: string, callback: (value: any) => void) => string
+      _off: (signal: string, id: string) => void
+      //
+      
+      app: {
+        getVersion(): string
+        setAppearanceTheme(theme: string): void
+        printToPdf(html: string, landscape?: boolean): Promise<string>
+        showAbout(): void
+        getAssetPath(assetPath: string): string
+        // showDialog(opts: any): Promise<Electron.MessageBoxReturnValue>
+        listFonts(): string[]
+        fullscreen(window: string, state: boolean): void
+        getHttpPort(): number
+      }
+      main: {
+        updateMode(mode: MainWindowMode): void
+        setContextMenuContext(id: string): void
+        close(): void
+        hideWindowButtons(): void
+        showWindowButtons(): void
+        moveWindow(deltaX: number, deltaY: number): void
+      }
+      debug: {
+        isDebug: boolean
+        showConsole(): void
+        getNetworkHistory(): NetworkRequest[]
+        clearNetworkHistory(): void
+        openFolder(name: string): void
+      }
+      runAtLogin: {
+        get(): boolean
+        set(state: boolean): void
+      }
+      store: {
+        get(key: string, fallback: any): any
+        set(key: string, value: any): void
+      }
+      base64: {
+        encode(data: string): string
+        decode(data: string): string
+      }
+      file: {
+        stats(filePath: string): FileStats
+        normalize(filePath: string): string
+        exists(filePath: string): boolean
+        read(filepath: string): FileContents
+        readIcon(filepath: string): FileContents
+        extractText(contents: string, format: string): Promise<string>
+        getAppInfo(filepath: string): ExternalApp
+        save(opts: FileSaveParams): string
+        download(opts: FileDownloadParams): string
+        write(filePath: string, content: string): boolean
+        delete(filepath: string): boolean
+        find(name: string): string
+        findFiles(basePath: string, pattern: string, maxResults?: number): Promise<string[]>
+        listDirectory(dirPath: string, includeHidden?: boolean): ListDirectoryResponse
+        pickFile(opts: FilePickParams): null|string|string[]|FileContents
+        pickDirectory(): string
+        openInExplorer(filePath: string): void
+      }
+      settings: {
+        open(payload?: OpenSettingsPayload): void
+      }
+      shortcuts: {
+        areNativeShortcutsSupported(): boolean
+        isValidNativeShortcut(shortcut: NativeShortcut): boolean
+        register(): void
+        unregister(): void
+      }
+      update: {
+        check(): void
+        isAvailable(): boolean
+        apply(): void
+      }
+      config: {
+        localeUI(): string
+        localeLLM(): string
+        getI18nMessages(): anyDict
+        load(): Configuration
+        save(config: Configuration): void
+      }
+      history: {
+        load(workspaceId: string): History
+        save(workspaceId: string, history: History): void
+      }
+      automation: {
+        getText(id: string): string
+        insert(text: string, sourceApp: Application): boolean
+        replace(text: string, sourceApp: Application): boolean
+      }
+      permissions: {
+        checkAccessibility(): Promise<boolean>
+        checkAutomation(): Promise<boolean>
+        openAccessibilitySettings(): Promise<void>
+        openAutomationSettings(): Promise<void>
+      }
+      chat: {
+        open(chatId: string): void
+      }
+      commands: {
+        load(): Command[]
+        save(commands: Command[]): void
+        cancel(): void
+        closePicker(sourceApp: Application): void
+        run(params: RunCommandParams): void
+        askMeAnythingId(): string
+        isPromptEditable(id: string): boolean
+        import(): boolean
+        export(): boolean
+      }
+      anywhere: {
+        prompt(): void
+        insert(prompt: string): void
+        close(sourceApp?: Application): void
+        resize(deltaX: number, deltaY: number): void
+      }
+      experts: {
+        load(workspaceId: string): Expert[]
+        save(workspaceId: string, experts: Expert[]): void
+        loadCategories(workspaceId: string): ExpertCategory[]
+        saveCategories(workspaceId: string, categories: ExpertCategory[]): void
+        import(workspaceId: string): boolean
+        export(workspaceId: string): boolean
+      }
+      agents: {
+        forge(): void
+        list(workspaceId: string): any[]
+        load(workspaceId: string, agentId: string): Agent|null
+        save(workspaceId: string, agent: Agent): boolean
+        delete(workspaceId: string, agentId: string): boolean
+        getRuns(workspaceId: string, agentId: string): AgentRun[]
+        getRun(workspaceId: string, agentId: string, runId: string): AgentRun|null
+        saveRun(workspaceId: string, run: AgentRun): boolean
+        deleteRun(workspaceId: string, agentId: string, runId: string): boolean
+        deleteRuns(workspaceId: string, agentId: string): boolean
+        getRunningRuns(): RunningAgentRuns
+        abortRun(agentId: string, runId: string): boolean
+        generateWebhookToken(workspaceId: string, agentId: string): Promise<string>
+        getApiBasePath(): string
+      }
+      docrepo: {
+        open(create?: boolean): void
+        list(workspaceId: string): DocumentBase[]
+        connect(baseId: string): void
+        disconnect(): void
+        isEmbeddingAvailable(engine: string, model: string): boolean
+        create(workspaceId: string, title: string, embeddingEngine: string, embeddingModel: string): string
+        update(baseId: string, title: string, description?: string): void
+        delete(baseId: string): void
+        isSourceSupported(type: SourceType, origin: string): boolean
+        addDocument(id: string, type: SourceType, origin: string, opts?: AddDocumentOptions): Promise<string>
+        cancelTask(taskId: string): Promise<void>
+        removeDocument(id: string, docId: string): Promise<boolean>
+        query(id: string, text: string): Promise<DocRepoQueryResponseItem[]>
+        getCurrentQueueItem(): Promise<DocumentQueueItem|null>
+        scanForUpdates(baseId: string, forceWebRescan?: boolean): Promise<void>
+      },
+      readaloud: {
+        closePalette(sourceApp: Application): void
+      },
+      dictation: {
+        close(text: string, sourceApp: Application): void
+      },
+      whisper: {
+        initialize(): void
+        transcribe(audioBlob: Blob): Promise<{ text: string }>
+      },
+      transcribe: {
+        insert(text: string): void
+        appleCli(audioData: ArrayBuffer, options?: { locale?: string; live?: boolean }): Promise<{ text: string; error?: string }>
+      },
+      clipboard: {
+        readText(): string
+        writeText(text: string): boolean
+        writeImage(path: string): boolean
+      },
+      markdown: {
+        render(markdown: string): string
+      }
+      interpreter: {
+        python(code: string): Promise<any>
+        pyodide(code: string): Promise<any>
+        downloadPyodide(): Promise<any>
+        isPyodideCached(): Promise<boolean>
+        clearPyodideCache(): Promise<void>
+      }
+      mcp: {
+        isAvailable(): boolean
+        getServers(): McpServer[]
+        editServer(server: McpServer): Promise<boolean>
+        deleteServer(uuid: string): Promise<boolean>
+        getInstallCommand(registry: string, server: string): string
+        installServer(registry: string, server: string, apiKey: string): Promise<McpInstallStatus>
+        reload(): Promise<void>
+        restartServer(uuid: string): Promise<boolean>
+        getStatus(): McpStatus
+        getAllServersWithTools(): Promise<McpServerWithTools[]>
+        getServerTools(uuid: string): Promise<McpTool[]>
+        getLlmTools(): Promise<PluginTool[]>
+        callTool(name: string, parameters: anyDict, signalId?: string): any
+        cancelTool(signalId: string): void
+        originalToolName(name: string): string
+        detectOAuth(type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any>
+        startOAuthFlow(type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string>
+        completeOAuthFlow(serverUuid: string, authCode: string): Promise<boolean>
+      }
+      scratchpad: {
+        create(workspaceId: string, text: string): string
+        open(workspaceId: string, uuid: string): void
+        list(workspaceId: string): ScratchpadHeader[]
+        load(workspaceId: string, uuid: string): ScratchpadData | null
+        save(workspaceId: string, data: ScratchpadData): boolean
+        rename(workspaceId: string, uuid: string, newTitle: string): boolean
+        delete(workspaceId: string, uuid: string): boolean
+        import(workspaceId: string, filePath: string, title: string): string | null
+      }
+      computer: {
+        isAvailable(): boolean
+        getScaledScreenSize(): Size
+        getScreenNumber(): number
+        takeScreenshot(): string
+        executeAction(action: ComputerAction): any
+        start(): void
+        stop(): void
+        close(): void
+        updateStatus(chunk: LlmChunk): void
+      }
+      memory: {
+        reset(): void
+        isNotEmpty(): boolean
+        facts(): MemoryFact[]
+        store(contents: string[]): boolean
+        retrieve(query: string): string[]
+        delete(uuid: string): void
+      }
+      codeExecution: {
+        load(): { schemas: Record<string, any> }
+        save(data: { schemas: Record<string, any> }): void
+      }
+      search: {
+        query(query: string, num: number, signalId?: string): Promise<LocalSearchResponse>
+        cancel(signalId: string): void
+        test(): Promise<boolean>
+      }
+      skills: {
+        defaultLocations(workspaceId: string): string[]
+        list(workspaceId: string): SkillHeader[]
+        load(workspaceId: string, skillId: string): Skill | null
+        getFile(workspaceId: string, skillId: string, relativePath: string, startLine?: number, endLine?: number): SkillFileReadResult
+        installFromUrl(url: string, installPath: string): Promise<SkillInstallResult>
+        uninstall(workspaceId: string, skillId: string): SkillUninstallResult
+        create(workspaceId: string, payload: { name: string, description?: string, instructions: string }): SkillSaveResult
+        update(workspaceId: string, skillId: string, payload: { name: string, description?: string, instructions: string }): SkillSaveResult
+      }
+      studio: {
+        start(): void
+      }
+      voiceMode: {
+        start(): void
+      }
+      backup: {
+        export(): boolean
+        import(): boolean
+      }
+      import: {
+        markdown(): any
+        openai(workspaceId: string): boolean
+      }
+      ollama: {
+        downloadStart(targetDirectory: string): Promise<{ success: boolean; downloadId?: string; error?: string }>
+        downloadCancel(): Promise<{ success: boolean }>
+      }
+      google: {
+        downloadMedia(url: string, mimeType: string): Promise<string>
+      }
+      youtube: {
+        getTranscript(url: string): Promise<YoutubeVideoInfo>
+      }
+      workspace: {
+        list(): WorkspaceHeader[]
+        load(workspaceId: string): Workspace|null
+        save(workspace: Workspace): boolean
+        delete(workspaceId: string): boolean
+      }
+      cli: {
+        install(): Promise<{ success: boolean, message: string }>
+      }
+      webview: {
+        setLinkBehavior(webviewId: number, isExternal: boolean): Promise<void>
+        setSpellCheckEnabled(webviewId: number, enabled: boolean): Promise<void>
+      }
+    }
   }
 }
 

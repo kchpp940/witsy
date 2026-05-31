@@ -10,6 +10,7 @@ import type { ForgeConfig } from '@electron-forge/shared-types';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 import { execSync } from 'child_process';
 import prePackage from './build/prepackage';
+import { runPrepackageChecks } from './build/prepackage_check';
 import { purgeAutolib, purgeLibnut, purgeOnnxRuntime } from './build/purge_native';
 import { signDarwinBinaries } from './build/sign_binaries';
 
@@ -69,13 +70,9 @@ const config: ForgeConfig = {
     extendInfo: './build/Info.plist',
     buildVersion: `${process.env.BUILD_NUMBER}`,
     extraResource: [
-      'assets/trayTemplate.png',
       'assets/trayTemplate@2x.png',
-      'assets/trayUpdateTemplate.png',
       'assets/trayUpdateTemplate@2x.png',
-      'assets/trayWhite.png',
       'assets/trayWhite@2x.png',
-      'assets/trayUpdateWhite.png',
       'assets/trayUpdateWhite@2x.png',
       'assets/icon.ico',
       'assets/gladia.png',
@@ -160,6 +157,20 @@ const config: ForgeConfig = {
       // Build CLI before packaging
       execSync('npm run build:cli', { stdio: 'inherit' })
       prePackage(platform, arch)
+    },
+
+    /*
+     * Validation checks run after Vite build completes
+     */
+    packageAfterCopy: async (_forgeConfig, buildPath, _electronVersion, platform) => {
+      const checksPassed = runPrepackageChecks({
+        strict: true,
+        platform: platform as 'darwin' | 'win32' | 'linux',
+        buildPath,
+      });
+      if (!checksPassed) {
+        throw new Error('Pre-package validation checks failed. Please fix the errors above.');
+      }
     },
     
     /*
