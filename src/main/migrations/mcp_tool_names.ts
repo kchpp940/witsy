@@ -103,7 +103,7 @@ export const migrateWorkspaceMcpToolNames = async (app: App, workspaceId: string
     }
 
     if (agentModified) {
-      saveAgent(app, workspaceId, agent)
+      saveAgent(workspaceId, agent)
       console.log(`[migration] Migrated agent ${agent.uuid} in workspace ${workspaceId}`)
     }
   }
@@ -139,7 +139,7 @@ export const migrateWorkspaceMcpToolNames = async (app: App, workspaceId: string
   }
 
   if (historyModified) {
-    saveHistory(app, workspaceId, history)
+    saveHistory(workspaceId, history)
     console.log(`[migration] Migrated history in workspace ${workspaceId}`)
   }
 
@@ -241,7 +241,7 @@ export const migrateMcpToolNames = async (app: App): Promise<number> => {
   totalMigrated += migrateSettingsMcpToolNames(app)
 
   // Migrate each workspace
-  const workspaces = listWorkspaces(app)
+  const workspaces = listWorkspaces()
   for (const workspace of workspaces) {
     const migrated = await migrateWorkspaceMcpToolNames(app, workspace.uuid)
     totalMigrated += migrated

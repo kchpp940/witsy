@@ -12,7 +12,7 @@ import Store from 'electron-store';
 import fontList from 'font-list';
 import path from 'node:path';
 import process from 'node:process';
-import { getCachedText } from './utils';
+import { getAppPath, getCachedText } from './utils';
 
 import PromptAnywhere from './automations/anywhere';
 import Automation, { AutomationAction } from './automations/automation';
@@ -154,11 +154,11 @@ export const installIpc = (
   })
 
   ipcMain.on(IPC.DEBUG.OPEN_APP_FOLDER, (event, name) => {
-    shell.openPath(app.getPath(name))
+    shell.openPath(getAppPath( name))
   })
 
   ipcMain.on(IPC.APP.GET_APP_PATH, (event) => {
-    event.returnValue = app.getPath('userData');
+    event.returnValue = getAppPath( 'userData');
   });
 
   ipcMain.on(IPC.APP.GET_ASSET_PATH, (event, assetPath) => {
@@ -198,7 +198,7 @@ export const installIpc = (
   });
 
   ipcMain.on(IPC.CONFIG.GET_LOCALE_LLM, (event) => {
-    event.returnValue = i18n.getLocaleLLM(app);
+    event.returnValue = i18n.getLocaleLLM();
   });
 
   ipcMain.on(IPC.CONFIG.GET_I18N_MESSAGES, (event) => {
@@ -315,7 +315,7 @@ export const installIpc = (
 
   ipcMain.on(IPC.AGENTS.LOAD, (event, payload) => {
     const { workspaceId, agentId } = JSON.parse(payload);
-    event.returnValue = JSON.stringify(agents.loadAgent(app, workspaceId, agentId));
+    event.returnValue = JSON.stringify(agents.loadAgent(workspaceId, agentId));
   });
 
   ipcMain.on(IPC.AGENTS.SAVE, (event, payload) => {
@@ -350,7 +350,7 @@ export const installIpc = (
 
   ipcMain.on(IPC.AGENTS.DELETE_RUNS, (event, payload) => {
     const { workspaceId, agentId } = JSON.parse(payload);
-    event.returnValue = agents.deleteAgentRuns(app, workspaceId, agentId);
+    event.returnValue = agents.deleteAgentRuns(workspaceId, agentId);
   });
 
   ipcMain.on(IPC.AGENTS.GET_RUNNING_RUNS, (event) => {
@@ -887,7 +887,7 @@ export const installIpc = (
   });
 
   ipcMain.on(IPC.SCRATCHPAD.DELETE, (event, { workspaceId, uuid }) => {
-    event.returnValue = scratchpadManager.deleteScratchpad(app, workspaceId, uuid);
+    event.returnValue = scratchpadManager.deleteScratchpad(workspaceId, uuid);
   });
 
   ipcMain.on(IPC.SCRATCHPAD.IMPORT, (event, { workspaceId, filePath, title }) => {
@@ -969,7 +969,7 @@ export const installIpc = (
   });
 
   ipcMain.on(IPC.CODE_EXECUTION.SAVE, (event, payload) => {
-    codeExec.saveCodeExecutionData(app, JSON.parse(payload));
+    codeExec.saveCodeExecutionData(JSON.parse(payload));
   });
 
   // Track active search operations
@@ -1023,7 +1023,7 @@ export const installIpc = (
   })
 
   ipcMain.on(IPC.SKILLS.LOAD, (event, payload: { workspaceId: string, skillId: string }) => {
-    const loaded: Skill | null = skills.loadSkill(app, payload.workspaceId, payload.skillId)
+    const loaded: Skill | null = skills.loadSkill( payload.workspaceId, payload.skillId)
     event.returnValue = loaded
   })
 
@@ -1059,7 +1059,7 @@ export const installIpc = (
     workspaceId: string
     payload: { name: string, description?: string, instructions: string }
   }) => {
-    const result: SkillSaveResult = skills.createSkill(app, payload.workspaceId, payload.payload)
+    const result: SkillSaveResult = skills.createSkill( payload.workspaceId, payload.payload)
     event.returnValue = result
   })
 

@@ -51,21 +51,21 @@ export default class DocumentBaseImpl {
   }
 
   async create() {
-    const dbPath = databasePath(this.app, this.uuid)
+    const dbPath = databasePath( this.uuid)
     fs.mkdirSync(dbPath, { recursive: true })
     await VectorDB.create(dbPath)
   }
 
   async connect(): Promise<void> {
     if (!this.db) {
-      this.db = await VectorDB.connect(databasePath(this.app, this.uuid))
+      this.db = await VectorDB.connect(databasePath( this.uuid))
       console.log('[rag] Connected to database', this.name)
     }
   }
 
   async destroy(): Promise<void> {
     try {
-      const dbPath = databasePath(this.app, this.uuid)
+      const dbPath = databasePath( this.uuid)
       fs.rmSync(dbPath, { recursive: true, force: true })
     } catch (err) {
       console.warn('[rag] Error deleting database', this.name, err)

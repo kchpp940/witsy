@@ -1,19 +1,18 @@
 
-import { App } from 'electron'
 import { workspaceFolderPath } from './workspace'
 import { ScratchpadHeader, ScratchpadData } from 'types/index'
 import path from 'path'
 import fs from 'fs'
 
-export const scratchpadsFolderPath = (app: App, workspaceId: string): string => {
-  const workspacePath = workspaceFolderPath(app, workspaceId)
+export const scratchpadsFolderPath = (workspaceId: string): string => {
+  const workspacePath = workspaceFolderPath(workspaceId)
   const scratchpadsPath = path.join(workspacePath, 'scratchpads')
   fs.mkdirSync(scratchpadsPath, { recursive: true })
   return scratchpadsPath
 }
 
-export const listScratchpads = (app: App, workspaceId: string): ScratchpadHeader[] => {
-  const folderPath = scratchpadsFolderPath(app, workspaceId)
+export const listScratchpads = (workspaceId: string): ScratchpadHeader[] => {
+  const folderPath = scratchpadsFolderPath(workspaceId)
 
   try {
     const files = fs.readdirSync(folderPath)
@@ -46,8 +45,8 @@ export const listScratchpads = (app: App, workspaceId: string): ScratchpadHeader
   }
 }
 
-export const loadScratchpad = (app: App, workspaceId: string, uuid: string): ScratchpadData | null => {
-  const folderPath = scratchpadsFolderPath(app, workspaceId)
+export const loadScratchpad = (workspaceId: string, uuid: string): ScratchpadData | null => {
+  const folderPath = scratchpadsFolderPath(workspaceId)
   const filePath = path.join(folderPath, `${uuid}.json`)
 
   try {
@@ -59,8 +58,8 @@ export const loadScratchpad = (app: App, workspaceId: string, uuid: string): Scr
   }
 }
 
-export const saveScratchpad = (app: App, workspaceId: string, data: ScratchpadData): boolean => {
-  const folderPath = scratchpadsFolderPath(app, workspaceId)
+export const saveScratchpad = (workspaceId: string, data: ScratchpadData): boolean => {
+  const folderPath = scratchpadsFolderPath(workspaceId)
   const filePath = path.join(folderPath, `${data.uuid}.json`)
 
   try {
@@ -75,18 +74,18 @@ export const saveScratchpad = (app: App, workspaceId: string, data: ScratchpadDa
   }
 }
 
-export const renameScratchpad = (app: App, workspaceId: string, uuid: string, newTitle: string): boolean => {
-  const data = loadScratchpad(app, workspaceId, uuid)
+export const renameScratchpad = (workspaceId: string, uuid: string, newTitle: string): boolean => {
+  const data = loadScratchpad(workspaceId, uuid)
   if (!data) return false
 
   data.title = newTitle
   data.lastModified = Date.now()
 
-  return saveScratchpad(app, workspaceId, data)
+  return saveScratchpad(workspaceId, data)
 }
 
-export const deleteScratchpad = (app: App, workspaceId: string, uuid: string): boolean => {
-  const folderPath = scratchpadsFolderPath(app, workspaceId)
+export const deleteScratchpad = (workspaceId: string, uuid: string): boolean => {
+  const folderPath = scratchpadsFolderPath(workspaceId)
   const filePath = path.join(folderPath, `${uuid}.json`)
 
   try {
@@ -98,7 +97,7 @@ export const deleteScratchpad = (app: App, workspaceId: string, uuid: string): b
   }
 }
 
-export const importScratchpad = (app: App, workspaceId: string, filePath: string, title: string): string | null => {
+export const importScratchpad = (workspaceId: string, filePath: string, title: string): string | null => {
   try {
     // Handle file:// URIs
     if (filePath.startsWith('file://')) {
@@ -138,7 +137,7 @@ export const importScratchpad = (app: App, workspaceId: string, filePath: string
     // Note: undo/redo stacks are session-only, not imported
 
     // Save to workspace
-    if (saveScratchpad(app, workspaceId, data)) {
+    if (saveScratchpad(workspaceId, data)) {
       return uuid
     }
     return null

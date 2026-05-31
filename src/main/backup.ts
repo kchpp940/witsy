@@ -9,17 +9,18 @@ import { apiKeysFilePath, settingsFilePath } from './config'
 import * as file from './file'
 import { useI18n } from './i18n'
 import { workspacesFolder } from './workspace'
+import { getAppPath } from './utils'
 
 // files to backup with their respective paths
 const filesToBackup = (app: App) => ([
-  { name: 'settings.json', path: settingsFilePath(app) },
+  { name: 'settings.json', path: settingsFilePath() },
   { name: 'apiKeys.json', path: apiKeysFilePath(app) },
   { name: 'commands.json', path: commandsFilePath(app) }
 ])
 
 // Folders to backup with their respective paths
 const foldersToBackup = (app: App) => ([
-  { name: 'engines', path: path.join(app.getPath('userData'), 'engines') },
+  { name: 'engines', path: path.join(getAppPath( 'userData'), 'engines') },
   { name: 'workspaces', path: workspacesFolder(app) },
 ])
 
@@ -60,14 +61,14 @@ export const exportBackup = async (app: App): Promise<boolean> => {
     archive.pipe(output)
 
     // Add individual files
-    for (const fileInfo of filesToBackup(app)) {
+    for (const fileInfo of filesToBackup()) {
       if (fs.existsSync(fileInfo.path)) {
         archive.file(fileInfo.path, { name: fileInfo.name })
       }
     }
 
     // Add folders if they exist
-    for (const folder of foldersToBackup(app)) {
+    for (const folder of foldersToBackup()) {
       if (fs.existsSync(folder.path)) {
         archive.directory(folder.path, folder.name)
       }
@@ -97,7 +98,7 @@ export const exportBackup = async (app: App): Promise<boolean> => {
 
 export const importBackup = async (app: App, quitApp: () => void): Promise<boolean> => {
 
-  const t = useI18n(app)
+  const t = useI18n()
 
   try {
 

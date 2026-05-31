@@ -42,7 +42,7 @@ export const prepareMainWindow = (opts: CreateWindowOpts = {}): void => {
 
   // else open a new one
   mainWindow = createWindow({
-    title: useI18n(app)('common.appName'),
+    title: useI18n()('common.appName'),
     x: bounds?.x,
     y: bounds?.y,
     width: bounds?.width ?? 1400,
@@ -103,7 +103,7 @@ export const prepareMainWindow = (opts: CreateWindowOpts = {}): void => {
 
       // Add a paste option
       menu.append(new MenuItem({
-        label: useI18n(app)('tray.menu.readAloud'),
+        label: useI18n()('tray.menu.readAloud'),
         click: () => emitIpcEvent(mainWindow, 'read-aloud-selection', { context: contextMenuContext, selection: params.selectionText }),
       }));
 
@@ -129,7 +129,7 @@ export const prepareMainWindow = (opts: CreateWindowOpts = {}): void => {
       if (params.misspelledWord) {
         menu.append(
           new MenuItem({
-            label: useI18n(app)('common.spellcheck.add'),
+            label: useI18n()('common.spellcheck.add'),
             click: () => mainWindow.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord)
           })
         )
@@ -158,12 +158,12 @@ export const prepareMainWindow = (opts: CreateWindowOpts = {}): void => {
 
       new Notification({
         title: app.getName(),
-        body: useI18n(app)(`tray.notification.${process.platform}`),
+        body: useI18n()(`tray.notification.${process.platform}`),
       }).show()
       
       // save
       config.general.tips.trayIcon = false;
-      saveSettings(app, config);
+      saveSettings( config);
 
     }
 

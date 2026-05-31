@@ -78,7 +78,7 @@ export function installAgentWebhook(httpServer: HttpServer, app: App, mcp: Mcp, 
       const { agent, workspaceId } = result
 
       // Load agent run
-      const run = getAgentRun(app, workspaceId, agent.uuid, runId)
+      const run = getAgentRun(workspaceId, agent.uuid, runId)
       if (!run) {
         sendError(res, 'Run not found', 404)
         return

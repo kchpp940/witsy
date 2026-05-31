@@ -1,17 +1,18 @@
-import { App } from 'electron'
 import { GoogleGenAI } from '@google/genai'
+import { App } from 'electron'
 import * as config from './config'
-import path from 'node:path'
 import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { getAppPath } from './utils'
 
 export const downloadMedia = async (app: App, url: string, mimeType: string): Promise<string> => {
   try {
 
     // we need a configuration
-    const settings = config.loadSettings(app)
+    const settings = config.loadSettings()
 
     // destination
-    const targetDirectory = path.join(app.getPath('userData'), 'images')
+    const targetDirectory = path.join(getAppPath( 'userData'), 'images')
     const targetFilename = crypto.randomUUID() + '.' + mimeType.split('/')[1]
     const targetPath = path.join(targetDirectory, targetFilename)
 

@@ -24,7 +24,7 @@ export default class Commander {
     const startTime = Date.now();
 
     // localization
-    const t = useI18n(app);
+    const t = useI18n();
 
     // get selected text
     const automator = new Automator();
@@ -81,7 +81,7 @@ export default class Commander {
       }
 
       // config
-      const config: Configuration = loadSettings(app);
+      const config: Configuration = loadSettings();
       const llmManager: ILlmManager = LlmFactory.manager(config);
 
       // extract what we need

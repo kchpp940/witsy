@@ -19,7 +19,7 @@ export const registerShortcuts = (app: App, callbacks: ShortcutCallbacks): void 
   unregisterShortcuts();
 
   // load the config
-  const config = loadSettings(app);
+  const config = loadSettings();
 
   // now register
   console.info('Registering shortcuts')

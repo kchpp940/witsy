@@ -195,7 +195,7 @@ export default class Mcp {
   getServers = (): McpServer[] => {
 
     // load
-    const config = loadSettings(this.app)
+    const config = loadSettings()
 
     // backwards compatibility
     // @ts-expect-error backwards compatibility
@@ -213,7 +213,7 @@ export default class Mcp {
       // delete
       // @ts-expect-error backwards compatibility
       delete config.mcp.disabledMcpServers
-      saveSettings(this.app, config)
+      saveSettings( config)
 
     }
 
@@ -247,7 +247,7 @@ export default class Mcp {
 
     // we need a config
     let deleted = false
-    const config = loadSettings(this.app)
+    const config = loadSettings()
 
     // first shutdown the client
     const client = this.clients.find((c: McpClient) => c.server.uuid === uuid)
@@ -273,7 +273,7 @@ export default class Mcp {
     // found
     if (deleted) {
       this.monitor?.stop()
-      saveSettings(this.app, config)
+      saveSettings( config)
       this.startConfigMonitor()
       return true
     }
@@ -378,7 +378,7 @@ export default class Mcp {
 
     // we need a config
     let edited = false
-    const config = loadSettings(this.app)
+    const config = loadSettings()
 
     // create?
     if (!server.uuid) {
@@ -455,7 +455,7 @@ export default class Mcp {
     // if added
     if (edited) {
       this.monitor?.stop()
-      saveSettings(this.app, config)
+      saveSettings( config)
       await this.connectToServer(server)
       this.startConfigMonitor()
       return true
@@ -469,7 +469,7 @@ export default class Mcp {
   updateTokens = async (server: McpServer, tokens: OAuthTokens, scope: string): Promise<boolean> => {
 
     // we need a config
-    const config = loadSettings(this.app)
+    const config = loadSettings()
 
     // create?
     if (server.uuid === null) {
@@ -502,7 +502,7 @@ export default class Mcp {
     // save
     if (edited) {
       this.monitor?.stop()
-      saveSettings(this.app, config)
+      saveSettings( config)
       this.startConfigMonitor()
     }
 
@@ -581,7 +581,7 @@ export default class Mcp {
         }
       })
     }
-    this.monitor.start(settingsFilePath(this.app))
+    this.monitor.start(settingsFilePath())
   }
 
   private connectToServer = async(server: McpServer): Promise<boolean> => {
@@ -1083,7 +1083,7 @@ export default class Mcp {
    * Persist tool mappings for a server to config
    */
   protected persistServerMappings = (server: McpServer): void => {
-    const config = loadSettings(this.app)
+    const config = loadSettings()
 
     // Find and update the server in config.mcp.servers
     const configServer = config.mcp.servers.find((s: McpServer) => s.uuid === server.uuid)
@@ -1094,7 +1094,7 @@ export default class Mcp {
         delete configServer.toolMappings
       }
       this.monitor?.stop()
-      saveSettings(this.app, config)
+      saveSettings( config)
       this.startConfigMonitor()
       return
     }
@@ -1111,13 +1111,13 @@ export default class Mcp {
         delete config.mcp.mcpServersExtra[server.registryId].toolMappings
       }
       this.monitor?.stop()
-      saveSettings(this.app, config)
+      saveSettings( config)
       this.startConfigMonitor()
     }
   }
 
   private translateError(errorMessage: string): string {
-    const i18n = useI18n(this.app)
+    const i18n = useI18n()
 
     // Check for fetch/connection errors
     if (errorMessage.includes('fetch failed') || errorMessage.includes('ECONNREFUSED')) {

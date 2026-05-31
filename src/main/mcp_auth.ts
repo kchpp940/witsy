@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { OAuthClientInformation, OAuthClientInformationFull, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
-import { app, App, shell } from 'electron'
+import { shell } from 'electron'
 import { loadSettings } from './config'
 import { HttpServer } from './http_server'
 import { useI18n } from './i18n'
@@ -99,14 +99,14 @@ export default class McpOAuthManager {
   async getClientMetadata(scope?: string): Promise<OAuthClientMetadata> {
 
     // we need se ttings
-    const settings = loadSettings(this.app)
+    const settings = loadSettings()
 
     // Ensure server is running to get the port
     await this.httpServer.ensureServerRunning(settings?.general?.httpPort || kDefaultHttpPort)
     const callbackUrl = `${this.httpServer.getBaseUrl()}/mcp/callback`
     
     return {
-      client_name: `${useI18n(app)('common.appName')} MCP Client`,
+      client_name: `${useI18n()('common.appName')} MCP Client`,
       redirect_uris: [callbackUrl],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
@@ -116,7 +116,7 @@ export default class McpOAuthManager {
   }
 
   private handleCallback(req: any, res: any, parsedUrl: URL): void {
-    const t = useI18n(app)
+    const t = useI18n()
     const code = parsedUrl.searchParams.get('code')
     const error = parsedUrl.searchParams.get('error')
     const state = parsedUrl.searchParams.get('state') || 'default'
@@ -202,7 +202,7 @@ export default class McpOAuthManager {
    */
   async waitForCallback(flowId: string): Promise<string> {
 
-    const settings = loadSettings(this.app)
+    const settings = loadSettings()
 
     await this.httpServer.ensureServerRunning(settings?.general?.httpPort || kDefaultHttpPort)
     return new Promise<string>((resolve, reject) => {
@@ -379,7 +379,7 @@ export default class McpOAuthManager {
         token_endpoint_auth_method: 'client_secret_post',
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
-        client_name: `${useI18n(app)('common.appName')} MCP Client`,
+        client_name: `${useI18n()('common.appName')} MCP Client`,
       }
       oauthProvider.saveClientInformation(clientInformation);
     }
@@ -388,7 +388,7 @@ export default class McpOAuthManager {
 
     console.log('[oauth] Creating MCP client...');
     this.client = new Client({
-      name: `${useI18n(app)('common.appName').toLowerCase()}-oauth-client`,
+      name: `${useI18n()('common.appName').toLowerCase()}-oauth-client`,
       version: '1.0.0',
     }, { capabilities: {} });
     console.log('[oauth] Client created');

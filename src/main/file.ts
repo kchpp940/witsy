@@ -12,6 +12,7 @@ import process from 'process';
 import { FileContents, FileDownloadParams, FilePickParams, FileProperties, FileSaveParams, FileStats, SearchMatch, SearchOptions, SearchResult } from 'types/file';
 import { DirectoryItem } from 'types/filesystem';
 import { ExternalApp } from 'types/index';
+import { getAppPath } from './utils';
 
 const FILE_SIZE_LIMIT = 256 * 1024 * 1024; // 256MB
 
@@ -416,7 +417,7 @@ export const writeFileContents = (app: App, payload: FileSaveParams): string => 
 
   // parse properties
   const properties = payload.properties;
-  let defaultPath = app.getPath(properties.directory);
+  let defaultPath = getAppPath(properties.directory);
   
   // handle workspace-specific paths
   if (properties.workspace && properties.directory === 'userData') {

@@ -1,4 +1,3 @@
-import { App } from 'electron'
 import extractZip from 'extract-zip'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -7,6 +6,7 @@ import path from 'node:path'
 import { Configuration } from 'types/config'
 import { Skill, SkillFileManifestItem, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from 'types/skills'
 import { loadSettings } from './config'
+import { getAppPath } from './utils'
 
 const kMaxSkillFileCount = 300
 const kMaxFileReadChars = 40000
@@ -31,11 +31,11 @@ const normalizePath = (filePath: string): string => {
   return path.resolve(filePath)
 }
 
-const expandHome = (app: App, filePath: string): string => {
+const expandHome = (filePath: string): string => {
   if (!filePath) return ''
-  if (filePath === '~') return app.getPath('home')
+  if (filePath === '~') return getAppPath( 'home')
   if (filePath.startsWith('~/') || filePath.startsWith('~\\')) {
-    return path.join(app.getPath('home'), filePath.slice(2))
+    return path.join(getAppPath( 'home'), filePath.slice(2))
   }
   return filePath
 }
@@ -50,10 +50,10 @@ const isPathInside = (rootPath: string, filePath: string): boolean => {
   return relPath !== '' && !relPath.startsWith('..') && !path.isAbsolute(relPath)
 }
 
-const systemSkillLocations = (app: App, workspaceId: string): string[] => {
+const systemSkillLocations = (workspaceId: string): string[] => {
   return [
-    path.join(app.getPath('userData'), 'skills'),
-    path.join(app.getPath('userData'), 'workspaces', workspaceId, 'skills'),
+    path.join(getAppPath( 'userData'), 'skills'),
+    path.join(getAppPath( 'userData'), 'workspaces', workspaceId, 'skills'),
   ]
 }
 
@@ -106,7 +106,7 @@ const resolveSkillLocations = (app: App, workspaceId: string, config: Configurat
     : []
 
   const locations = [
-    ...defaultSkillLocations(app, workspaceId),
+    ...defaultSkillLocations(workspaceId),
     ...customLocations,
   ]
     .map(location => normalizePath(expandHome(app, location)))
@@ -254,18 +254,18 @@ const findSkillById = (app: App, workspaceId: string, skillId: string): SkillHea
 
 export const defaultSkillLocations = (app: App, workspaceId: string): string[] => {
   void workspaceId
-  const globalSkillsPath = path.join(app.getPath('userData'), 'skills')
+  const globalSkillsPath = path.join(getAppPath( 'userData'), 'skills')
   fs.mkdirSync(globalSkillsPath, { recursive: true })
 
   return [
     globalSkillsPath,
-    // path.join(app.getPath('userData'), 'workspaces', workspaceId, 'skills'),
+    // path.join(getAppPath( 'userData'), 'workspaces', workspaceId, 'skills'),
   ]
 }
 
-export const listSkills = (app: App, workspaceId: string): SkillHeader[] => {
-  const config = loadSettings(app)
-  const configuredLocations = resolveSkillLocations(app, workspaceId, config)
+export const listSkills = (workspaceId: string): SkillHeader[] => {
+  const config = loadSettings()
+  const configuredLocations = resolveSkillLocations(workspaceId, config)
   const map = new Map<string, SkillHeader>()
 
   for (const location of configuredLocations) {
@@ -303,14 +303,13 @@ export const loadSkill = (app: App, workspaceId: string, skillId: string): Skill
 }
 
 export const getSkillFile = (
-  app: App,
   workspaceId: string,
   skillId: string,
   relativePath: string,
   startLine?: number,
   endLine?: number,
 ): SkillFileReadResult => {
-  const skill = findSkillById(app, workspaceId, skillId)
+  const skill = findSkillById(workspaceId, skillId)
   if (!skill) {
     return { success: false, error: `Unknown skill: ${skillId}` }
   }
@@ -382,8 +381,8 @@ export const getSkillFile = (
   }
 }
 
-export const uninstallSkill = (app: App, workspaceId: string, skillId: string): SkillUninstallResult => {
-  const skill = findSkillById(app, workspaceId, skillId)
+export const uninstallSkill = (workspaceId: string, skillId: string): SkillUninstallResult => {
+  const skill = findSkillById(workspaceId, skillId)
   if (!skill) {
     return { success: false, error: `Unknown skill: ${skillId}` }
   }
@@ -725,7 +724,6 @@ export const installSkillFromUrl = async (app: App, url: string, installPath: st
 }
 
 export const createSkill = (
-  app: App,
   workspaceId: string,
   payload: { name: string, description?: string, instructions: string },
 ): SkillSaveResult => {
@@ -733,7 +731,7 @@ export const createSkill = (
     return { success: false, error: 'name and instructions are required' }
   }
 
-  const root = normalizePath(systemSkillLocations(app, workspaceId)[0])
+  const root = normalizePath(systemSkillLocations(workspaceId)[0])
   fs.mkdirSync(root, { recursive: true })
 
   const folderName = sanitizeFolderName(payload.name)
@@ -759,7 +757,6 @@ export const createSkill = (
 }
 
 export const updateSkill = (
-  app: App,
   workspaceId: string,
   skillId: string,
   payload: { name: string, description?: string, instructions: string },
@@ -768,11 +765,11 @@ export const updateSkill = (
     return { success: false, error: 'name and instructions are required' }
   }
 
-  const skill = findSkillById(app, workspaceId, skillId)
+  const skill = findSkillById(workspaceId, skillId)
   if (!skill) {
     return { success: false, error: `Unknown skill: ${skillId}` }
   }
-  if (!isInSystemLocations(app, workspaceId, skill.rootPath)) {
+  if (!isInSystemLocations(workspaceId, skill.rootPath)) {
     return { success: false, error: 'Only skills in Witsy locations can be edited' }
   }
 

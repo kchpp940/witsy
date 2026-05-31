@@ -10,6 +10,7 @@ import Message from '@models/message'
 import { pickFile } from './file'
 import { loadHistory, saveHistory } from './history'
 import { useI18n } from './i18n'
+import { getAppPath } from './utils'
 
 const DEFAULT_FOLDER_NAME = 'ChatGPT'
 
@@ -28,7 +29,7 @@ export const importOpenAI = async (app: App, workspaceId: string): Promise<boole
     return false
   }
 
-  const t = useI18n(app)
+  const t = useI18n()
 
   const rc = await processOpenAI(app, workspaceId, file as string)
   if (rc) {
@@ -85,12 +86,12 @@ const processOpenAI = async (app: App, workspaceId: string, file: string): Promi
 
     // import
     const history = await loadHistory(app, workspaceId)
-    const attachmentPath = path.join(app.getPath('userData'), 'images')
+    const attachmentPath = path.join(getAppPath( 'userData'), 'images')
     const rc = await importOpenAIConversations(userData.id, data, history, sourcePath, attachmentPath)
 
     // save
     if (rc) {
-      saveHistory(app, workspaceId, history)
+      saveHistory(workspaceId, history)
     }
 
     // done

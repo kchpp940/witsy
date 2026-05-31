@@ -1,18 +1,18 @@
 import fs from 'fs'
 import path from 'path'
-import { App } from 'electron'
+import { getAppPath } from './utils'
 
 export interface CodeExecutionData {
   schemas: Record<string, any>
 }
 
-export const codeExecutionFilePath = (app: App): string => {
-  const userDataPath = app.getPath('userData')
+export const codeExecutionFilePath = (): string => {
+  const userDataPath = getAppPath( 'userData')
   return path.join(userDataPath, 'code_exec.json')
 }
 
-export const loadCodeExecutionData = (app: App): CodeExecutionData => {
-  const filePath = codeExecutionFilePath(app)
+export const loadCodeExecutionData = (): CodeExecutionData => {
+  const filePath = codeExecutionFilePath()
 
   try {
     const data = fs.readFileSync(filePath, 'utf-8')
@@ -26,8 +26,8 @@ export const loadCodeExecutionData = (app: App): CodeExecutionData => {
   }
 }
 
-export const saveCodeExecutionData = (app: App, data: CodeExecutionData): void => {
-  const filePath = codeExecutionFilePath(app)
+export const saveCodeExecutionData = (data: CodeExecutionData): void => {
+  const filePath = codeExecutionFilePath()
 
   try {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8')

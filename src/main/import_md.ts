@@ -130,7 +130,7 @@ export const importMarkdown = async (app: App, workspaceId?: string): Promise<Ch
     return null
   }
 
-  const t = useI18n(app)
+  const t = useI18n()
   // Ensure files is always string[] (location: true guarantees string or string[])
   const fileList: string[] = Array.isArray(files) ? files : [files as string]
 
@@ -145,7 +145,7 @@ export const importMarkdown = async (app: App, workspaceId?: string): Promise<Ch
   const errors: string[] = []
 
   // Load history once if saving
-  const history = workspaceId ? await loadHistory(app, workspaceId) : null
+  const history = workspaceId ? await loadHistory(workspaceId) : null
 
   for (const file of fileList) {
     try {
@@ -165,7 +165,7 @@ export const importMarkdown = async (app: App, workspaceId?: string): Promise<Ch
 
   // Save history if needed
   if (history && workspaceId && successCount > 0) {
-    saveHistory(app, workspaceId, history)
+    saveHistory(workspaceId, history)
   }
 
   // Show summary dialog
@@ -178,7 +178,7 @@ export const importMarkdown = async (app: App, workspaceId?: string): Promise<Ch
 }
 
 async function importSingleFile(app: App, file: string, workspaceId?: string): Promise<Chat | null> {
-  const t = useI18n(app)
+  const t = useI18n()
 
   try {
     // Read file contents
@@ -204,9 +204,9 @@ async function importSingleFile(app: App, file: string, workspaceId?: string): P
 
     // If workspaceId is provided, save to history (single file mode)
     if (workspaceId) {
-      const history = await loadHistory(app, workspaceId)
+      const history = await loadHistory(workspaceId)
       history.chats.push(chat)
-      saveHistory(app, workspaceId, history)
+      saveHistory(workspaceId, history)
 
       // Show success message
       await dialog.showMessageBox({

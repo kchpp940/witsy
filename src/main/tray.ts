@@ -77,10 +77,10 @@ export default class {
   private buildTrayMenu = (): Array<Electron.MenuItemConstructorOptions> => {
 
     // get i18n
-    const t = useI18n(this.app);
+    const t = useI18n();
 
     // load the config
-    const config = loadSettings(this.app);
+    const config = loadSettings();
     const configShortcuts = config.shortcuts;
 
     // visible does not seem to work for role 'about' and type 'separator' so we need to add them manually

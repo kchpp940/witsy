@@ -218,7 +218,7 @@ export default class KeyMonitor {
   }
 
   reload(): void {
-    const settings = loadSettings(this.app)
+    const settings = loadSettings()
     this.parseShortcuts(settings.shortcuts)
 
     if (this.nativeShortcuts.length > 0) {

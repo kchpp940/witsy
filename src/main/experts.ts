@@ -15,13 +15,13 @@ const monitor: Monitor = new Monitor(() => {
   window.emitIpcEventToAll('file-modified', 'experts');
 });
 
-export const expertsFilePath = (app: App, workspaceId: string): string => {
-  const workspacePath = workspaceFolderPath(app, workspaceId)
+export const expertsFilePath = (workspaceId: string): string => {
+  const workspacePath = workspaceFolderPath(workspaceId)
   return path.join(workspacePath, 'experts.json')
 }
 
-export const loadExperts = (source: App|string, workspaceId: string): Expert[] => {
-  const expertData = loadExpertData(source, workspaceId)
+export const loadExperts = (workspaceId: string, source?: string): Expert[] => {
+  const expertData = loadExpertData(workspaceId, source)
   return expertData.experts
 }
 
@@ -35,26 +35,26 @@ export const saveExperts = (dest: App|string, workspaceId: string, content: Expe
   }
 }
 
-export const loadCategories = (source: App|string, workspaceId: string): ExpertCategory[] => {
-  const expertData = loadExpertData(source, workspaceId)
+export const loadCategories = (workspaceId: string, source?: string): ExpertCategory[] => {
+  const expertData = loadExpertData(workspaceId, source)
   return expertData.categories
 }
 
-export const saveCategories = (dest: App|string, workspaceId: string, content: ExpertCategory[]): void => {
+export const saveExperts = (workspaceId: string, content: Expert[], dest?: string): void => {
   try {
-    const expertData = loadExpertData(dest, workspaceId)
-    expertData.categories = content
-    saveExpertData(dest, workspaceId, expertData)
+    const expertData = loadExpertData(workspaceId, dest)
+    expertData.experts = content
+    saveExpertData(workspaceId, expertData, dest)
   } catch (error) {
     console.log('Error saving categories', error)
   }
 }
 
-const loadExpertData = (source: App|string, workspaceId: string): ExpertData => {
+const loadExpertData = (workspaceId: string, source?: string): ExpertData => {
 
   // init
   let jsonData: any
-  const expertsFile = typeof source === 'string' ? source : expertsFilePath(source, workspaceId)
+  const expertsFile = source || expertsFilePath(workspaceId)
 
   // read
   try {
@@ -102,7 +102,7 @@ const loadExpertData = (source: App|string, workspaceId: string): ExpertData => 
   }
 
   // i18n migrate label and template
-  const t = createI18n(getLocaleMessages(app), 'en', { missingWarn: false }).global.t as CallableFunction
+  const t = createI18n(getLocaleMessages(), 'en', { missingWarn: false }).global.t as CallableFunction
   for (const expert of expertData.experts) {
 
     const defaultExpert = defaultExperts.find((de: Expert) => de.id === expert.id)
@@ -173,22 +173,20 @@ const loadExpertData = (source: App|string, workspaceId: string): ExpertData => 
 
   // save if needed
   if (updated) {
-    saveExpertData(source, workspaceId, expertData)
+    saveExpertData(workspaceId, expertData, source)
   }
 
   // start monitoring
-  if (typeof source !== 'string') {
-    monitor.start(expertsFile)
-  }
+  monitor.start(expertsFile)
 
   // done
   return expertData
 
 }
 
-export const saveExpertData = (dest: App|string, workspaceId: string, content: ExpertData): void => {
+export const saveExpertData = (workspaceId: string, content: ExpertData, dest?: string): void => {
   try {
-    const expertsFile = typeof dest === 'string' ? dest : expertsFilePath(dest, workspaceId)
+    const expertsFile = dest || expertsFilePath(workspaceId)
     fs.writeFileSync(expertsFile, JSON.stringify(content, null, 2))
   } catch (error) {
     console.log('Error saving experts', error)

@@ -1,29 +1,30 @@
 import { Command } from 'types/index'
-import { app, App } from 'electron'
+import { app } from 'electron'
 import { createI18n } from './i18n.base'
 import { getLocaleMessages } from './i18n'
 import defaultCommands from '@root/defaults/commands.json'
 import Monitor from './monitor'
 import * as window from './window'
 import * as file from './file'
-import path from 'path'
 import fs from 'fs'
+import { getAppPath } from './utils'
+import path from 'path'
 
 const monitor: Monitor = new Monitor(() => {
   window.emitIpcEventToAll('file-modified', 'commands');
 })
 
-export const commandsFilePath = (app: App): string => {
-  const userDataPath = app.getPath('userData')
+export const commandsFilePath = (): string => {
+  const userDataPath = getAppPath( 'userData')
   const commandsFilePath = path.join(userDataPath, 'commands.json')
   return commandsFilePath
 }
 
-export const loadCommands = (source: App|string): Command[] => {
+export const loadCommands = (source?: string): Command[] => {
 
   // init
   let commands: Command[] = []
-  const commandsFile = typeof source === 'string' ? source : commandsFilePath(source)
+  const commandsFile = source || commandsFilePath()
 
   // read
   try {
@@ -67,22 +68,20 @@ export const loadCommands = (source: App|string): Command[] => {
 
   // save if needed
   if (updated) {
-    saveCommands(source, commands)
+    saveCommands(commands, source)
   }
 
   // start monitoring
-  if (typeof source !== 'string') {
-    monitor.start(commandsFile)
-  }
+  monitor.start(commandsFile)
 
   // done
   return commands
 
 }
 
-export const saveCommands = (dest: App|string, content: Command[]) => {
+export const saveCommands = (content: Command[], dest?: string) => {
   try {
-    const commandsFile = typeof dest === 'string' ? dest : commandsFilePath(dest)
+    const commandsFile = dest || commandsFilePath()
     fs.writeFileSync(commandsFile, JSON.stringify(content, null, 2))
   } catch (error) {
     console.log('Error saving commands', error)
@@ -98,7 +97,7 @@ export const exportCommands = (app: App) => {
   }
 
   // load defaults file content
-  const contents = fs.readFileSync(commandsFilePath(app), 'utf-8')
+  const contents = fs.readFileSync(commandsFilePath(), 'utf-8')
 
   // write
   const target = path.join(filepath, 'commands.json')
@@ -119,7 +118,7 @@ export const importCommands = (app: App) => {
 
   // read and write
   const contents = fs.readFileSync(filename as string, 'utf-8')
-  fs.writeFileSync(commandsFilePath(app), contents)
+  fs.writeFileSync(commandsFilePath(), contents)
 
   // done
   return true

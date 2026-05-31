@@ -1,5 +1,4 @@
 
-import { App } from 'electron'
 import fs from 'fs'
 import { LlmModelOpts } from 'multi-llm-ts'
 import path from 'path'
@@ -16,20 +15,20 @@ const monitor: Monitor = new Monitor(() => {
   emitIpcEventToAll('file-modified', 'history')
 })
 
-export const historyFilePath = (app: App, workspaceId: string): string => {
-  const workspacePath = workspaceFolderPath(app, workspaceId)
+export const historyFilePath = (workspaceId: string): string => {
+  const workspacePath = workspaceFolderPath(workspaceId)
   return path.join(workspacePath, 'history.json')
 }
 
-export const attachmentsFilePath = (app: App, workspaceId: string): string => {
-  const workspacePath = workspaceFolderPath(app, workspaceId)
+export const attachmentsFilePath = (workspaceId: string): string => {
+  const workspacePath = workspaceFolderPath(workspaceId)
   return path.join(workspacePath, 'images')
 }
 
-export const loadHistory = async (app: App, workspaceId: string): Promise<History> => {
+export const loadHistory = async (workspaceId: string): Promise<History> => {
 
   // needed
-  const filepath = historyFilePath(app, workspaceId) 
+  const filepath = historyFilePath(workspaceId) 
 
   // check existence
   if (!fs.existsSync(filepath)) {
@@ -134,7 +133,7 @@ const cleanAttachmentsFolder = (app: App, workspaceId: string, history: History)
   // disabled to allow migration in future releases
   return
   
-  const unusedAttachments = listUnusedAttachments(app, workspaceId, history.chats)
+  const unusedAttachments = listUnusedAttachments(workspaceId, history.chats)
   for (const attachment of unusedAttachments) {
     try {
       console.log(`Deleting unused file: ${attachment}`)
@@ -145,10 +144,10 @@ const cleanAttachmentsFolder = (app: App, workspaceId: string, history: History)
   }
 }
 
-export const listUnusedAttachments = (app: App, workspaceId: string, chats: Chat[]): string[] => {
+export const listUnusedAttachments = (workspaceId: string, chats: Chat[]): string[] => {
 
   // get the images path (workspace-relative)
-  const imagesPath = path.join(workspaceFolderPath(app, workspaceId), 'images')
+  const imagesPath = path.join(workspaceFolderPath(workspaceId), 'images')
 
   // read all files in the images folder
   const files = listExistingAttachments(imagesPath)

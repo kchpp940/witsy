@@ -11,7 +11,7 @@ export default class ReadAloud {
   static read = async (app: App, timeout?: number): Promise<void> => {
 
     // localization
-    const t = useI18n(app);
+    const t = useI18n();
 
     // get selected text
     const automator = new Automator();

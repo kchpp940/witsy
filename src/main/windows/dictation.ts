@@ -47,7 +47,7 @@ export const prepareDictationWindow = (): void => {
   }
 
   // get settings for appearance mode
-  const settings = loadSettings(app);
+  const settings = loadSettings();
   const appearance = settings.stt.quickDictation?.appearance || 'bottom';
   const { x, y, width, height, useNotch, notchPadding } = getWindowBounds(appearance);
 
@@ -121,12 +121,12 @@ export const closeDictationWindow = async (text: string, sourceApp?: Application
 export const openDictationWindow = (params: anyDict): void => {
 
   // get settings to check clipboard option
-  const settings = loadSettings(app);
+  const settings = loadSettings();
   const copyToClipboard = settings.stt.quickDictation?.copyToClipboard || false;
 
   // if no source app and no clipboard option, show notification instead
   if (!params.sourceApp && !copyToClipboard) {
-    const t = useI18n(app);
+    const t = useI18n();
     try {
       new Notification({
         title: t('common.appName'),

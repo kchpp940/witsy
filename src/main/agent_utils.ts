@@ -26,10 +26,10 @@ export function generateWebhookToken(app: App, workspaceId: string, agentId: str
 
     // Check if token is unique across all workspaces
     let isUnique = true
-    const workspaces = listWorkspaces(app)
+    const workspaces = listWorkspaces()
 
     for (const workspace of workspaces) {
-      const agents = listAgents(app, workspace.uuid)
+      const agents = listAgents(workspace.uuid)
       for (const agent of agents) {
         // Skip the agent we're generating for
         if (workspace.uuid === workspaceId && agent.uuid === agentId) {
@@ -56,10 +56,10 @@ export function generateWebhookToken(app: App, workspaceId: string, agentId: str
  * Find an agent by its webhook token across all workspaces
  */
 export function findAgentByWebhookToken(app: App, token: string): { agent: Agent, workspaceId: string } | null {
-  const workspaces = listWorkspaces(app)
+  const workspaces = listWorkspaces()
 
   for (const workspace of workspaces) {
-    const agents = listAgents(app, workspace.uuid)
+    const agents = listAgents(workspace.uuid)
     const agent = agents.find(a => a.webhookToken === token)
 
     if (agent) {

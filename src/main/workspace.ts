@@ -9,23 +9,24 @@ import { kDefaultWorkspaceId } from '../consts'
 import { attachmentsFilePath, historyFilePath } from './history'
 import { docrepoFilePath } from './rag/utils'
 import { emitIpcEventToAll } from './windows'
+import { getAppPath } from './utils'
 
-export const workspacesFolder = (app: App): string => {
-  const userDataPath = app.getPath('userData')
+export const workspacesFolder = (): string => {
+  const userDataPath = getAppPath( 'userData')
   const workspacesFolderPath = path.join(userDataPath, 'workspaces')
   fs.mkdirSync(workspacesFolderPath, { recursive: true })
   return workspacesFolderPath
 }
 
-export const workspaceFolderPath = (app: App, workspaceId: string): string => {
-  const workspacesFolderPath = workspacesFolder(app)
+export const workspaceFolderPath = (workspaceId: string): string => {
+  const workspacesFolderPath = workspacesFolder()
   const workspaceFolderPath = path.join(workspacesFolderPath, workspaceId)
   fs.mkdirSync(workspaceFolderPath, { recursive: true })
   return workspaceFolderPath
 }
 
-export const listWorkspaces = (app: App): WorkspaceHeader[] => {
-  const workspacesFolderPath = workspacesFolder(app)
+export const listWorkspaces = (): WorkspaceHeader[] => {
+  const workspacesFolderPath = workspacesFolder()
   
   try {
     const folders = fs.readdirSync(workspacesFolderPath, { withFileTypes: true })
@@ -61,7 +62,7 @@ export const listWorkspaces = (app: App): WorkspaceHeader[] => {
 }
 
 export const loadWorkspace = (app: App, workspaceId: string): Workspace | null => {
-  const workspacesFolderPath = workspacesFolder(app)
+  const workspacesFolderPath = workspacesFolder()
   const workspaceJsonPath = path.join(workspacesFolderPath, workspaceId, 'workspace.json')
   
   try {
@@ -74,7 +75,7 @@ export const loadWorkspace = (app: App, workspaceId: string): Workspace | null =
 }
 
 export const saveWorkspace = (app: App, workspace: Workspace): boolean => {
-  const workspacesFolderPath = workspacesFolder(app)
+  const workspacesFolderPath = workspacesFolder()
   const workspaceFolderPath = path.join(workspacesFolderPath, workspace.uuid)
   const workspaceJsonPath = path.join(workspaceFolderPath, 'workspace.json')
   
@@ -89,7 +90,7 @@ export const saveWorkspace = (app: App, workspace: Workspace): boolean => {
 }
 
 export const deleteWorkspace = (app: App, workspaceId: string): boolean => {
-  const workspacesFolderPath = workspacesFolder(app)
+  const workspacesFolderPath = workspacesFolder()
   const workspaceFolderPath = path.join(workspacesFolderPath, workspaceId)
   
   try {
@@ -110,7 +111,7 @@ export const initializeWorkspace = (app: App, workspaceId: string): void => {
 
   // create the workspace folder and the workspace definition file
   workspaceFolderPath(app, workspaceId)
-  saveWorkspace(app, {
+  saveWorkspace( {
     uuid: workspaceId,
     name: 'Workspace',
   })
@@ -119,7 +120,7 @@ export const initializeWorkspace = (app: App, workspaceId: string): void => {
   if (workspaceId !== kDefaultWorkspaceId) return
 
   // otherwise we can migrate legacy stuff
-  migrateExistingItemsToWorkspace(app, workspaceId);
+  migrateExistingItemsToWorkspace(workspaceId);
 
 }
 
@@ -133,12 +134,12 @@ export const migrateHistoryImagePaths = (history: string, workspaceId: string, p
   }
 }
 
-export const migrateExistingItemsToWorkspace = (app: App, workspaceId: string): boolean => {
+export const migrateExistingItemsToWorkspace = (workspaceId: string): boolean => {
 
-  const userDataPath = app.getPath('userData')
+  const userDataPath = getAppPath( 'userData')
   const itemsToMigrate = [
     { src: path.join(userDataPath, 'agents'), dest: agentsDirPath(app, workspaceId) },
-    { src: path.join(userDataPath, 'images'), dest: attachmentsFilePath(app, workspaceId) },
+    { src: path.join(userDataPath, 'images'), dest: attachmentsFilePath(workspaceId) },
     { src: path.join(userDataPath, 'history.json'), dest: historyFilePath(app, workspaceId) }
   ]
 
@@ -160,7 +161,7 @@ export const migrateExistingItemsToWorkspace = (app: App, workspaceId: string): 
 
     // now we need to add the workspace to all existing docrepo
     let index = 0;
-    const docRepoFile = docrepoFilePath(app)
+    const docRepoFile = docrepoFilePath()
     if (fs.existsSync(docRepoFile)) {
       const docRepos = JSON.parse(fs.readFileSync(docRepoFile, 'utf8'))
       for (const docRepo of docRepos) {
@@ -184,7 +185,7 @@ export const migrateExistingItemsToWorkspace = (app: App, workspaceId: string): 
       }
     }
 
-    saveWorkspace(app, {
+    saveWorkspace( {
       uuid: workspaceId,
       name: 'MyWorkspace',
       icon: 'BIconBox',
