@@ -12,11 +12,13 @@ import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillH
 import { Workspace, WorkspaceHeader } from './workspace'
 import { A2APromptOpts, Agent, AgentRun, RunningAgentRuns } from './agents'
 import { YoutubeVideoInfo } from '../main/youtube'
+import { WindowMode as GeneratedWindowMode, SettingsTabId, SidebarFeatureKey, TrayMenuItemId, ShortcutKey } from '../generated/entrypoints'
 
 export type strDict = Record<string, string>
 export type anyDict = Record<string, any>
 
-export type MainWindowMode = 'none' | 'chat' | 'studio' | 'scratchpad' | 'booth' | 'agents' | 'voice-mode' | 'docrepos' | 'mcp' | 'settings' | `webapp-${string}`
+export type MainWindowMode = GeneratedWindowMode
+export type { SettingsTabId, SidebarFeatureKey, TrayMenuItemId, ShortcutKey }
 
 export type ScratchpadHeader = {
   uuid: string

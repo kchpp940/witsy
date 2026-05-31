@@ -39,7 +39,7 @@ export class LlmContext {
    * - Initializes i18n
    */
   public initializeContext(): Configuration {
-    const config = loadSettings()
+    const config = loadSettings(this.app)
     this.installGlobalMock(config)
     initI18n()
     return config

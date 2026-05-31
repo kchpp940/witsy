@@ -1,6 +1,7 @@
 
 import { Application } from 'types/automation';
 import { Configuration } from 'types/config';
+import { app } from 'electron';
 import { loadSettings } from '../config';
 import { runVbs } from '@el3um4s/run-vbs'
 import PowerShell from 'powershell'
@@ -132,7 +133,7 @@ export default class extends NutAutomator {
   constructor() {
     super();
     this.setup();
-    this.config = loadSettings()
+    this.config = loadSettings(app)
   }
 
   async getForemostApp(): Promise<Application|null> {

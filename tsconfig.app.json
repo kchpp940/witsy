@@ -10,6 +10,7 @@
       "@components/*": [ "src/renderer/components/*" ],
       "@composables/*": [ "src/renderer/composables/*" ],
       "@css/*": [ "css/*" ],
+      "@generated/*": [ "src/generated/*" ],
       "@main/*": [ "src/main/*" ],
       "@models/*": [ "src/models/*" ],
       "@renderer/*": [ "src/renderer/*" ],

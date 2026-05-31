@@ -7,7 +7,6 @@ import defaultSettings from '@root/defaults/settings.json'
 import * as config from './config'
 import Embedder from './rag/embedder'
 import VectorDB from './rag/vectordb'
-import { getAppPath } from './utils'
 
 export default class MemoryManager {
 
@@ -137,13 +136,13 @@ export default class MemoryManager {
   }
   
   private databasePath = (): string => {
-    const userDataPath = getAppPath( 'userData')
+    const userDataPath = this.app.getPath('userData')
     const databasePath = path.join(userDataPath, 'memory')
     return databasePath
   }
 
   private async embedder(): Promise<Embedder> {
-    const settings = await config.loadSettings()
+    const settings = await config.loadSettings(this.app)
     return await Embedder.init(this.app, settings, settings.plugins.memory.engine, settings.plugins.memory.model)
   }
 

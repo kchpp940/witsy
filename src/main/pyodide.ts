@@ -1,8 +1,8 @@
 
 import { loadPyodide, PyodideInterface } from 'pyodide'
+import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
-import { getAppPath } from './utils'
 
 /**
  * Pyodide Manager - Provides sandboxed Python execution using WebAssembly
@@ -55,7 +55,7 @@ let lastUsedTime: number = 0
  */
 function getCacheDirectory(): string {
   return path.join(
-    getAppPath( 'userData'),
+    app.getPath('userData'),
     PYODIDE_CONFIG.cacheDir,
     PYODIDE_CONFIG.version
   )

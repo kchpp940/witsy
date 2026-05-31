@@ -6,38 +6,26 @@
       </header>
       <main>
         <ul>
-          <SettingsTab class="general" :title="t('settings.tabs.general')" @change="load(settingsGeneral)" :checked="initialTab == 'general'"><AppWindowMacIcon class="icon" /></SettingsTab>
-          <SettingsTab class="sidebar" :title="t('settings.tabs.sidebar')" @change="load(settingsSidebar)" :checked="initialTab == 'sidebar'" v-if="store.isFeatureEnabled('webapps')"><PanelsTopLeftIcon class="icon" /></SettingsTab>
-          <SettingsTab class="llm" :title="t('settings.tabs.llm')" @change="load(settingsLLM)" :checked="initialTab == 'llm'"><BoxIcon class="icon" /></SettingsTab>
-          <SettingsTab class="favorites" :title="t('settings.tabs.favorites')" @change="load(settingsFavorites)" :checked="initialTab == 'favorites'"><StarIcon class="icon" /></SettingsTab>
-          <SettingsTab class="chat" :title="t('settings.tabs.chat')" @change="load(settingsChat)"><AppWindowIcon class="icon" /></SettingsTab>
-          <SettingsTab class="deepresearch" :title="t('settings.tabs.deepResearch')" @change="load(settingsDeepResearch)" :checked="initialTab == 'deepresearch'"><TelescopeIcon class="icon" /></SettingsTab>
-          <SettingsTab class="models" :title="t('settings.tabs.models')" @change="load(settingsModels)" :checked="initialTab == 'models'"><BoxIcon class="icon" /></SettingsTab>
-          <SettingsTab class="plugins" :title="t('settings.tabs.plugins')" @change="load(settingsPlugins)" :checked="initialTab == 'plugins'"><BlocksIcon class="icon" /></SettingsTab>
-          <SettingsTab class="skills" :title="t('settings.tabs.skills')" @change="load(settingsSkills)" :checked="initialTab == 'skills'"><ZapIcon class="icon" /></SettingsTab>
-          <SettingsTab class="commands" :title="t('settings.tabs.commands')" @change="load(settingsCommands)" :checked="initialTab == 'commands'"><WandIcon class="icon" /></SettingsTab>
-          <SettingsTab class="experts" :title="t('settings.tabs.experts')" @change="load(settingsExperts)" :checked="initialTab == 'experts'"><BrainIcon class="icon" /></SettingsTab>
-          <SettingsTab class="voice" :title="t('settings.tabs.voice')" @change="load(settingsVoice)" :checked="initialTab == 'voice'"><MicIcon class="icon" /></SettingsTab>
-          <SettingsTab class="shortcuts" :title="t('settings.tabs.shortcuts')" @change="load(settingsShortcuts)" :checked="initialTab == 'shortcuts'"><CommandIcon class="icon" /></SettingsTab>
-          <SettingsTab class="advanced" :title="t('settings.tabs.advanced')" @change="load(settingsAdvanced)" :checked="initialTab == 'advanced'"><BadgePlusIcon class="icon" /></SettingsTab>
+          <SettingsTab
+            v-for="tab in visibleTabs"
+            :key="tab.id"
+            :class="tab.id"
+            :title="t(tab.labelI18nKey)"
+            @change="loadTab(tab.id)"
+            :checked="initialTab === tab.id"
+          >
+            <component :is="getIconComponent(tab.icon)" class="icon" />
+          </SettingsTab>
         </ul>
       </main>
-  </div>
+    </div>
     <div class="sp-main">
-      <SettingsGeneral ref="settingsGeneral" />
-      <SettingsSidebar ref="settingsSidebar" v-if="store.isFeatureEnabled('webapps')" />
-      <SettingsLLM ref="settingsLLM" />
-      <SettingsFavorites ref="settingsFavorites" />
-      <SettingsChat ref="settingsChat" />
-      <SettingsDeepResearch ref="settingsDeepResearch" />
-      <SettingsModels ref="settingsModels" />
-      <SettingsPlugins ref="settingsPlugins" />
-      <SettingsSkills ref="settingsSkills" />
-      <SettingsCommands ref="settingsCommands" />
-      <SettingsExperts ref="settingsExperts" />
-      <SettingsVoice ref="settingsVoice" />
-      <SettingsShortcuts ref="settingsShortcuts" />
-      <SettingsAdvanced ref="settingsAdvanced" />
+      <component
+        v-for="tab in visibleTabs"
+        :key="tab.id"
+        :is="getTabComponent(tab.component)"
+        :ref="(el: any) => setTabRef(tab.id, el)"
+      />
     </div>
   </div>
 </template>
@@ -48,9 +36,24 @@ import useIpcListener from '@composables/ipc_listener'
 import { installTabs, showActiveTab } from '@renderer/utils/tabs'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
-import { AppWindowIcon, AppWindowMacIcon, BadgePlusIcon, BlocksIcon, BoxIcon, BrainIcon, CommandIcon, MicIcon, PanelsTopLeftIcon, StarIcon, TelescopeIcon, WandIcon, ZapIcon } from 'lucide-vue-next'
-import { OpenSettingsPayload } from 'types/index'
-import { nextTick, onMounted, PropType, ref, watch } from 'vue'
+import { SETTINGS_TABS_CONFIG } from '@generated/entrypoints'
+import {
+  AppWindowIcon,
+  AppWindowMacIcon,
+  BadgePlusIcon,
+  BlocksIcon,
+  BoxIcon,
+  BrainIcon,
+  CommandIcon,
+  MicIcon,
+  PanelsTopLeftIcon,
+  StarIcon,
+  TelescopeIcon,
+  WandIcon,
+  ZapIcon,
+} from 'lucide-vue-next'
+import { OpenSettingsPayload, SettingsTabId } from 'types/index'
+import { computed, getCurrentInstance, nextTick, onMounted, PropType, ref, watch } from 'vue'
 import SettingsAdvanced from '../settings/SettingsAdvanced.vue'
 import SettingsChat from '../settings/SettingsChat.vue'
 import SettingsCommands from '../settings/SettingsCommands.vue'
@@ -76,124 +79,154 @@ const props = defineProps({
   },
   extra: {
     type: Object as PropType<OpenSettingsPayload>,
-    default: {
-      initialTab: 'general'
-    }
-  }
+    default: () => ({
+      initialTab: 'general' as SettingsTabId,
+    }),
+  },
 })
 
 const tabs = ref<HTMLElement>(null)
-const initialTab = ref('general')
-const settingsGeneral = ref(null)
-const settingsLLM = ref(null)
-const settingsFavorites = ref(null)
-const settingsChat = ref(null)
-const settingsDeepResearch = ref(null)
-const settingsModels = ref(null)
-const settingsPlugins = ref(null)
-const settingsSkills = ref(null)
-const settingsMcp = ref(null)
-const settingsCommands = ref(null)
-const settingsExperts = ref(null)
-const settingsVoice = ref(null)
-const settingsShortcuts = ref(null)
-const settingsAdvanced = ref(null)
-const settingsSidebar = ref(null)
-const activeTab = ref(null)
+const initialTab = ref<SettingsTabId>('general')
+const activeTab = ref<any>(null)
+const tabRefs = ref<Record<string, any>>({})
 
-const settings = [
-  settingsGeneral,
-  settingsLLM,
-  settingsFavorites,
-  settingsChat,
-  settingsDeepResearch,
-  settingsModels,
-  settingsPlugins,
-  settingsSkills,
-  settingsMcp,
-  settingsCommands,
-  settingsExperts,
-  settingsVoice,
-  settingsShortcuts,
-  settingsAdvanced,
-  settingsSidebar
-]
+const iconComponents: Record<string, any> = {
+  AppWindowMacIcon,
+  PanelsTopLeftIcon,
+  BoxIcon,
+  StarIcon,
+  AppWindowIcon,
+  TelescopeIcon,
+  BlocksIcon,
+  ZapIcon,
+  WandIcon,
+  BrainIcon,
+  MicIcon,
+  CommandIcon,
+  BadgePlusIcon,
+}
+
+const tabComponents: Record<string, any> = {
+  SettingsGeneral,
+  SettingsSidebar,
+  SettingsLLM,
+  SettingsFavorites,
+  SettingsChat,
+  SettingsDeepResearch,
+  SettingsModels,
+  SettingsPlugins,
+  SettingsSkills,
+  SettingsCommands,
+  SettingsExperts,
+  SettingsVoice,
+  SettingsShortcuts,
+  SettingsAdvanced,
+}
+
+const visibleTabs = computed(() => {
+  return SETTINGS_TABS_CONFIG.filter((tab) => {
+    if (tab.featureFlag) {
+      return store.isFeatureEnabled(tab.featureFlag)
+    }
+    return true
+  })
+})
+
+const allTabRefs = computed(() => {
+  return Object.values(tabRefs.value).filter(Boolean)
+})
+
+function setTabRef(tabId: string, el: any) {
+  if (el) {
+    tabRefs.value[tabId] = el
+  }
+}
+
+function getIconComponent(iconName: string) {
+  return iconComponents[iconName]
+}
+
+function getTabComponent(componentName: string) {
+  return tabComponents[componentName]
+}
+
+function getTabRef(tabId: string) {
+  return tabRefs.value[tabId]
+}
 
 onMounted(async () => {
-
-  // watch props for changes
-  watch(() => props.extra, (params) => {
-    if (params?.initialTab) {
-      showTab(params.initialTab)
-      if (params.initialTab === 'models' && params.engine) {
-        settingsModels.value?.load({ engine: params.engine })
+  watch(
+    () => props.extra,
+    (params) => {
+      if (params?.initialTab) {
+        showTab(params.initialTab)
+        if (params.initialTab === 'models' && params.engine) {
+          getTabRef('models')?.load({ engine: params.engine })
+        }
+        if (params.initialTab === 'voice' && params.engine) {
+          getTabRef('voice')?.load({ engine: params.engine })
+        }
       }
-      if (params.initialTab === 'voice' && params.engine) {
-        settingsVoice.value?.load({ engine: params.engine })
-      }
-    }
-  }, { immediate: true })
+    },
+    { immediate: true }
+  )
 
-  // reload
   onIpcEvent('file-modified', (file: string) => {
     if (file === 'settings') {
-      for (const setting of settings) {
-        setting.value?.load()
+      for (const setting of allTabRefs.value) {
+        setting?.load()
       }
     }
   })
 
-  // tabs
   installTabs(tabs.value)
   showActiveTab(tabs.value)
 
-  // watch visible prop
-  watch(() => props.visible, (visible) => {
-    if (visible) {
-      onShow()
+  watch(
+    () => props.visible,
+    (visible) => {
+      if (visible) {
+        onShow()
+      }
     }
-  })
+  )
 
-  // initial load (data only, not show)
-  for (const setting of settings) {
-    setting.value?.load()
+  await nextTick()
+  for (const setting of allTabRefs.value) {
+    setting?.load()
   }
-
 })
 
-const showTab = (tab: string) => {
+function showTab(tab: string) {
   const el = document.querySelector<HTMLElement>(`.settings .tab.${tab} input`)
   if (el) {
     el.click()
   }
 }
 
-const onShow = (payload?: OpenSettingsPayload) => {
-  // show active tab
+function onShow(payload?: OpenSettingsPayload) {
   showActiveTab(tabs.value)
 
-  // show initial tab if specified
   if (payload?.initialTab) {
     nextTick(() => showTab(payload.initialTab))
   }
 
-  // notify active tab it's visible
   activeTab.value?.onShow?.()
 }
 
-const onHide = () => {
+function onHide() {
   activeTab.value?.onHide?.()
 }
 
-const load = (tab: any) => {
-  // hide previous tab
+function loadTab(tabId: SettingsTabId) {
+  const tab = getTabRef(tabId)
+  if (!tab) return
+
   activeTab.value?.onHide?.()
-  // set and show new tab
   activeTab.value = tab
   tab.load()
   tab.onShow?.()
 }
 
 defineExpose({ onShow, onHide })
-
 </script>

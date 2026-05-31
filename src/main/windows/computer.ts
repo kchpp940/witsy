@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { createWindow, getCurrentScreen } from './index';
 import { useI18n } from '../i18n';
 
@@ -34,7 +34,7 @@ export const openComputerStatusWindow = (): void => {
 
   // open a new one
   computerStatusWindow = createWindow({
-    title: useI18n()('computer.title'),
+    title: useI18n(app)('computer.title'),
     hash: '/computer',
     x, y, width, height,
     frame: false,

@@ -12,7 +12,6 @@ import { isHttpEndpointsEnabled, parseParams, sendError, sendJson } from './http
 import { LlmContext } from './llm_utils'
 import Mcp from './mcp'
 import DocumentRepository from './rag/docrepo'
-import { getAppPath } from './utils'
 
 /**
  * Install HTTP API endpoints on the server
@@ -25,11 +24,11 @@ export function installApiEndpoints(httpServer: HttpServer, app: App, mcp: Mcp, 
     // Note: This endpoint does not check isHttpEndpointsEnabled
     // It returns the enableHttpEndpoints status so CLI can check it
     try {
-      const settings = config.loadSettings()
+      const settings = config.loadSettings(app)
       const llmManager = LlmFactory.manager(settings)
       const engineId = settings.llm.engine
       const modelId = settings.engines[engineId]?.model?.chat
-      const userDataPath = getAppPath( 'userData')
+      const userDataPath = app.getPath('userData')
       const enableHttpEndpoints = settings.general.enableHttpEndpoints
 
       // Get engine name
@@ -56,7 +55,7 @@ export function installApiEndpoints(httpServer: HttpServer, app: App, mcp: Mcp, 
   httpServer.register('/api/engines', async (_req, res) => {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
-      const settings = config.loadSettings()
+      const settings = config.loadSettings(app)
       const llmManager = LlmFactory.manager(settings)
 
       const engines = llmManager.getChatEngines({ favorites: false })
@@ -77,7 +76,7 @@ export function installApiEndpoints(httpServer: HttpServer, app: App, mcp: Mcp, 
   httpServer.register('/api/models/*', async (req, res, parsedUrl) => {
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
-      const settings = config.loadSettings()
+      const settings = config.loadSettings(app)
       const llmManager = LlmFactory.manager(settings)
 
       // Extract engine from URL path
@@ -224,7 +223,7 @@ export function installApiEndpoints(httpServer: HttpServer, app: App, mcp: Mcp, 
     if (!isHttpEndpointsEnabled(app, res)) return
     try {
       // Load settings to get workspace ID
-      const settings = config.loadSettings()
+      const settings = config.loadSettings(app)
       const workspaceId = settings.workspaceId
 
       // Parse request body
@@ -238,7 +237,7 @@ export function installApiEndpoints(httpServer: HttpServer, app: App, mcp: Mcp, 
       const chat = Chat.fromJson(params.chat)
 
       // Load history for workspace
-      const history = await loadHistory(workspaceId)
+      const history = await loadHistory(app, workspaceId)
 
       // Create or update chat
       if (!chat.uuid || chat.uuid === '') {

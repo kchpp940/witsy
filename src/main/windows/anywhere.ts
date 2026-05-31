@@ -16,7 +16,7 @@ export const preparePromptAnywhere = (queryParams?: anyDict): void => {
   promptAnywhereWindow = createWindow({
     hash: '/prompt',
     queryParams: queryParams,
-    title: useI18n()('tray.menu.quickPrompt'),
+    title: useI18n(app)('tray.menu.quickPrompt'),
     ...getFullscreenBounds(windowScreen),
     frame: false,
     skipTaskbar: true,

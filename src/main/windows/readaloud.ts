@@ -1,6 +1,6 @@
 
 import { anyDict } from 'types/index';
-import { BrowserWindow } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { createWindow, getCenteredCoordinates } from './index';
 import { useI18n } from '../i18n';
 
@@ -30,7 +30,7 @@ export const openReadAloudPalette = (params: anyDict): void => {
 
   // open a new one
   readAloudPalette = createWindow({
-    title: useI18n()('tray.menu.readAloud'),
+    title: useI18n(app)('tray.menu.readAloud'),
     hash: '/readaloud',
     x, y, width, height,
     frame: false,

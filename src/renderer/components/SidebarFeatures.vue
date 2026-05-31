@@ -23,14 +23,11 @@
 import { computed } from 'vue'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
+import { SIDEBAR_FEATURES_CONFIG } from '@generated/sidebar_features'
 
-const features = [
-  { key: 'studio', label: 'designStudio.title' },
-  { key: 'scratchpad', label: 'scratchpad.title' },
-  { key: 'dictation', label: 'transcribe.title' },
-  { key: 'voiceMode', label: 'realtimeChat.title' },
-  { key: 'computerUse', label: 'computerUse.title' },
-].filter(f => store.isFeatureEnabled(f.key))
+const features = SIDEBAR_FEATURES_CONFIG
+  .map(f => ({ key: f.key, label: f.labelI18nKey }))
+  .filter(f => store.isFeatureEnabled(f.key))
 
 const hiddenFeatures = computed(() => {
   return store.workspace?.hiddenFeatures || []

@@ -1,6 +1,6 @@
 
 import { ChatModel, EngineCreateOpts, Model, LlmModelOpts } from 'multi-llm-ts'
-import { CustomInstruction, DesignStudioMediaType, Shortcut, strDict, TTSVoice } from './index'
+import { CustomInstruction, DesignStudioMediaType, Shortcut, strDict, TTSVoice, ShortcutKey } from './index'
 import { PluginConfig } from '../renderer/services/plugins/plugin'
 import { McpClaudeServer, McpServer, McpServerState, McpOAuthConfig } from './mcp'
 import { ToolSelection } from './llm'
@@ -200,18 +200,7 @@ export type ChatListAppearance = {
   layout: ChatListLayout
 }
 
-export type ShortcutsConfig = {
-  main: Shortcut
-  prompt: Shortcut
-  scratchpad: Shortcut
-  command: Shortcut
-  readaloud: Shortcut
-  dictation: Shortcut
-  audioBooth: Shortcut
-  realtime: Shortcut
-  studio: Shortcut
-  forge: Shortcut
-}
+export type ShortcutsConfig = Record<ShortcutKey, Shortcut>
 
 export type ScratchpadConfig = {
   engine: string

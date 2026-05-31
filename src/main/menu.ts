@@ -5,7 +5,6 @@ import { App, BrowserWindow, Menu, shell } from 'electron'
 import { shortcutAccelerator } from './shortcuts'
 import * as window from './window'
 import { useI18n } from './i18n';
-import { getAppPath } from './utils';
 
 export type MenuCallbacks = {
   checkForUpdates: () => void
@@ -27,7 +26,7 @@ const isMac = process.platform === 'darwin'
 const template = (app: App, callbacks: MenuCallbacks, shortcuts: ShortcutsConfig) => {
 
   // i18n
-  const t = useI18n()
+  const t = useI18n(app)
 
   // get focused window
   const focusedWindow = BrowserWindow.getFocusedWindow()
@@ -239,13 +238,13 @@ const template = (app: App, callbacks: MenuCallbacks, shortcuts: ShortcutsConfig
         {
           label: t('menu.help.goToDataFolder'),
           click: async () => {
-            await shell.openPath(getAppPath( 'userData'))
+            await shell.openPath(app.getPath('userData'))
           }
         },
         {
           label: t('menu.help.goToLogFolder'),
           click: async () => {
-            await shell.openPath(getAppPath( 'logs'))
+            await shell.openPath(app.getPath('logs'))
           }
         },
         { type: 'separator' },

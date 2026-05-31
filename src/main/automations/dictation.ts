@@ -17,7 +17,7 @@ export default class Dictation {
   }
 
   onShortcutDown(): void {
-    const config = loadSettings()
+    const config = loadSettings(this.app)
     const activation = config.stt?.quickDictation?.activation ?? 'tap'
 
     if (activation === 'tap') {
@@ -43,7 +43,7 @@ export default class Dictation {
   }
 
   onShortcutUp(): void {
-    const config = loadSettings()
+    const config = loadSettings(this.app)
     const activation = config.stt?.quickDictation?.activation ?? 'tap'
 
     if (activation === 'hold' && this.isHolding) {

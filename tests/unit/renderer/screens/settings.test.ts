@@ -59,9 +59,9 @@ test('Settings renders correctly', () => {
 
 for (let i=1; i<tabs.length; i++) {
   test(`Settings switch to tab #${i}`, async () => {
-    switchToTab(wrapper, i)
+    const tab = await switchToTab(wrapper, i)
     checkVisibility(i)
-    expect(wrapper.getComponent({ ref: tabs[i] }).find('.form-field')).not.toBeNull()
+    expect(tab.find('.form-field')).not.toBeNull()
   })
 }
 

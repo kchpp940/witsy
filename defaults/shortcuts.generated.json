@@ -1,0 +1,61 @@
+{
+  "shortcuts": {
+    "main": {
+      "type": "electron",
+      "key": "Space",
+      "ctrl": true
+    },
+    "prompt": {
+      "type": "electron",
+      "key": "P",
+      "shift": true,
+      "meta": true
+    },
+    "scratchpad": {
+      "type": "electron",
+      "key": "N",
+      "alt": true,
+      "meta": true
+    },
+    "command": {
+      "type": "electron",
+      "key": "Space",
+      "alt": true,
+      "ctrl": true
+    },
+    "readaloud": {
+      "type": "electron",
+      "key": "Space",
+      "alt": true,
+      "ctrl": true,
+      "meta": true
+    },
+    "dictation": {
+      "type": "electron",
+      "key": "none"
+    },
+    "audioBooth": {
+      "type": "electron",
+      "key": "Space",
+      "alt": true,
+      "ctrl": true,
+      "shift": true
+    },
+    "realtime": {
+      "type": "electron",
+      "key": "none"
+    },
+    "studio": {
+      "type": "electron",
+      "key": "I",
+      "alt": true,
+      "meta": true
+    },
+    "forge": {
+      "type": "electron",
+      "key": "F",
+      "alt": true,
+      "meta": true
+    }
+  }
+}

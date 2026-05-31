@@ -14,9 +14,11 @@
     "types": ["vite-svg-loader"],
     "paths": {
       "@/*": [ "./*" ],
+      "@assets/*": [ "../assets/*" ],
       "@components/*": [ "renderer/components/*" ],
       "@composables/*": [ "renderer/composables/*" ],
       "@css/*": [ "../css/*" ],
+      "@generated/*": [ "generated/*" ],
       "@main/*": [ "main/*" ],
       "@models/*": [ "models/*" ],
       "@renderer/*": [ "renderer/*" ],

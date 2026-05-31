@@ -107,7 +107,7 @@ export default class DocumentRepository {
     this.contents = []
 
     // init
-    const docrepoFile = docrepoFilePath()
+    const docrepoFile = docrepoFilePath(this.app)
 
     // load the file
     try {
@@ -130,7 +130,7 @@ export default class DocumentRepository {
     try {
 
       // save the file
-      const docrepoFile = docrepoFilePath()
+      const docrepoFile = docrepoFilePath(this.app)
       fs.writeFileSync(docrepoFile, JSON.stringify(this.contents.map((db: DocumentBaseImpl) => ({
         ...db,
         app: undefined,
@@ -153,7 +153,7 @@ export default class DocumentRepository {
     this.contents.push(base)
 
     // log
-    //console.log('[rag] Created document database', databasePath(id))
+    //console.log('[rag] Created document database', databasePath(this.app, id))
 
     // save and done
     this.save()

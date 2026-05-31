@@ -33,6 +33,7 @@ export default defineConfig({
       '@components': path.resolve(__dirname, 'src/renderer/components'),
       '@composables': path.resolve(__dirname, 'src/renderer/composables'),
       '@css': path.resolve(__dirname, 'css'),
+      '@generated': path.resolve(__dirname, 'src/generated'),
       '@main': path.resolve(__dirname, 'src/main'),
       '@models': path.resolve(__dirname, 'src/models'),
       '@renderer': path.resolve(__dirname, 'src/renderer'),

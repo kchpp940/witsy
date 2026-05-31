@@ -1,6 +1,7 @@
 
 import { anyDict } from 'types/index'
 import { AgentRun } from 'types/agents'
+import { App } from 'electron'
 import { addRunningRun, removeRunningRun, removeAllRunningRunsForAgent } from './agent_tracker'
 import { emitIpcEventToAll } from './windows'
 import { listWorkspaces, workspaceFolderPath } from './workspace'
@@ -8,16 +9,16 @@ import Agent from '@models/agent'
 import path from 'path'
 import fs from 'fs'
 
-export const agentsDirPath = (workspaceId: string): string => {
-  const workspacePath = workspaceFolderPath(workspaceId)
+export const agentsDirPath = (app: App, workspaceId: string): string => {
+  const workspacePath = workspaceFolderPath(app, workspaceId)
   return path.join(workspacePath, 'agents')
 }
 
-export const listAgents = (workspaceId: string, source?: string): Agent[] => {
+export const listAgents = (source: App|string, workspaceId: string): Agent[] => {
 
   // init
   const agents: Agent[] = []
-  const agentsDir = source || agentsDirPath(workspaceId)
+  const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
 
   // iterate over all files
   try {
@@ -47,12 +48,12 @@ export const listAgents = (workspaceId: string, source?: string): Agent[] => {
 
 }
 
-export const loadAgent = (workspaceId: string, agentId: string, source?: string): Agent|null => {
+export const loadAgent = (source: App|string, workspaceId: string, agentId: string): Agent|null => {
 
   try {
 
     // init
-    const agentsDir = source || agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const filePath = path.join(agentsDir, agentId + '.json')
 
     const content = fs.readFileSync(filePath, 'utf-8')
@@ -73,7 +74,7 @@ export const saveAgent = (source: App|string, workspaceId: string, json: anyDict
   })
 
   // init
-  const agentsDir = typeof source === 'string' ? source : agentsDirPath(workspaceId)
+  const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
   const filePath = path.join(agentsDir, agent.uuid + '.json')
 
   // create directory if it does not exist
@@ -93,12 +94,12 @@ export const saveAgent = (source: App|string, workspaceId: string, json: anyDict
 
 }
 
-export const deleteAgent = (workspaceId: string, agentId: string, source?: string): boolean => {
+export const deleteAgent = (source: App|string, workspaceId: string, agentId: string): boolean => {
 
   try {
 
     // init
-    const agentsDir = typeof source === 'string' ? source : agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const filePath = path.join(agentsDir, agentId + '.json')
 
     // delete file
@@ -121,12 +122,12 @@ export const deleteAgent = (workspaceId: string, agentId: string, source?: strin
 
 }
 
-export const getAgentRun = (workspaceId: string, agentId: string, runId: string, source?: string): AgentRun|null => {
+export const getAgentRun = (source: App|string, workspaceId: string, agentId: string, runId: string): AgentRun|null => {
 
   try {
 
     // init
-    const agentsDir = source || agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const runPath = path.join(agentsDir, agentId, runId + '.json')
 
     const content = fs.readFileSync(runPath, 'utf-8')
@@ -143,7 +144,7 @@ export const getAgentRuns = (source: App|string, workspaceId: string, agentId: s
   try {
 
     // init
-    const agentsDir = typeof source === 'string' ? source : agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const runPath = path.join(agentsDir, agentId)
 
     // iterate over all files
@@ -181,7 +182,7 @@ export const saveAgentRun = (source: App|string, workspaceId: string, run: Agent
   try {
 
     // init
-    const agentsDir = typeof source === 'string' ? source : agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const runPath = path.join(agentsDir, run.agentId)
     if (!fs.existsSync(runPath)) {
       fs.mkdirSync(runPath, { recursive: true })
@@ -208,12 +209,12 @@ export const saveAgentRun = (source: App|string, workspaceId: string, run: Agent
 
 }
 
-export const deleteAgentRuns = (workspaceId: string, agentId: string, source?: string): boolean => {
+export const deleteAgentRuns = (source: App|string, workspaceId: string, agentId: string): boolean => {
 
   try {
 
     // init
-    const agentsDir = source || agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const runPath = path.join(agentsDir, agentId)
 
     // delete directory
@@ -242,12 +243,12 @@ export const deleteAgentRuns = (workspaceId: string, agentId: string, source?: s
 
 }
 
-export const deleteAgentRun = (workspaceId: string, agentId: string, runId: string, source?: string): boolean => {
+export const deleteAgentRun = (source: App|string, workspaceId: string, agentId: string, runId: string): boolean => {
 
   try {
 
     // init
-    const agentsDir = source || agentsDirPath(workspaceId)
+    const agentsDir = typeof source === 'string' ? source : agentsDirPath(source, workspaceId)
     const runPath = path.join(agentsDir, agentId, runId + '.json')
 
     // delete file
@@ -278,26 +279,26 @@ export const deleteAgentRun = (workspaceId: string, agentId: string, runId: stri
 }
 
 // Cancel any runs that are still in 'running' status (crash recovery)
-export const cancelStaleRunningRuns = (): number => {
+export const cancelStaleRunningRuns = (app: App): number => {
   let cancelledCount = 0
 
   // Get all workspaces
-  const workspaces = listWorkspaces()
+  const workspaces = listWorkspaces(app)
 
   for (const workspace of workspaces) {
     // Get all agents in this workspace
-    const agents = listAgents(workspace.uuid)
+    const agents = listAgents(app, workspace.uuid)
 
     for (const agent of agents) {
       // Get all runs for this agent
-      const runs = getAgentRuns(workspace.uuid, agent.uuid)
+      const runs = getAgentRuns(app, workspace.uuid, agent.uuid)
 
       for (const run of runs) {
         if (run.status === 'running') {
           // Mark as canceled
           run.status = 'canceled'
           run.updatedAt = Date.now()
-          if (saveAgentRun(workspace.uuid, run)) {
+          if (saveAgentRun(app, workspace.uuid, run)) {
             cancelledCount++
             console.log(`Cancelled stale running run: workspace=${workspace.uuid}, agent=${agent.uuid}, run=${run.uuid}`)
           }

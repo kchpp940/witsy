@@ -2,11 +2,6 @@
 import { strDict } from 'types/index';
 import { execSync } from 'node:child_process'
 import fs from 'fs'
-import * as electron from 'electron'
-
-export const getAppPath = (name: Parameters<electron.App['getPath']>[0]): string => {
-  return electron.app.getPath.call(electron.app, name)
-}
 
 const textCache: strDict = {}
 

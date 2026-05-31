@@ -14,7 +14,9 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "eslint '**/*.{ts,vue}' && echo '0 linting error' && vue-tsc --noEmit --project tsconfig.lint.json && echo '0 TypeScript error' && stylelint '**/*.{css,vue}' && echo '0 CSS error'",
+    "generate:entrypoints": "tsx tools/generate_entrypoints.ts",
+    "check:entrypoints": "tsx tools/check_entrypoints.ts",
+    "lint": "npm run check:entrypoints && eslint '**/*.{ts,vue}' && echo '0 linting error' && vue-tsc --noEmit --project tsconfig.lint.json && echo '0 TypeScript error' && stylelint '**/*.{css,vue}' && echo '0 CSS error'",
     "lint:css": "stylelint '**/*.{css,vue}'",
     "lint:watch": "node build/lint-watch.mjs",
     "credits": "npx @opengovsg/credits-generator",
@@ -28,10 +30,7 @@
     "test:ui": "vitest --ui --coverage.enabled=true --silent",
     "test:e2e": "WITSY_HOME=/tmp vitest --config ./vitest.config.e2e.mjs './tests/e2e/**' ./tests/e2e/**",
     "typecheck": "npm run lint",
-    "type-check": "npm run typecheck",
-    "dev": "tsx build/dev-orchestrator.ts",
-    "dev:mcp-mock": "tsx build/mcp-mock-server.ts",
-    "dev:setup-fixture": "tsx build/setup-fixture.ts"
+    "type-check": "npm run typecheck"
   },
   "devDependencies": {
     "@electron-forge/cli": "^7.4.0",
@@ -82,7 +81,6 @@
     "stylelint-config-recommended-vue": "^1.6.1",
     "stylelint-config-standard": "^39.0.1",
     "ts-node": "^10.9.2",
-    "tsx": "^4.22.3",
     "typescript": "^5.9.2",
     "vite": "^5.4.20",
     "vite-plugin-electron-renderer": "^0.14.6",

@@ -5,7 +5,6 @@ import fs from 'fs'
 import path from 'path'
 import * as config from './config'
 import { useI18n } from './i18n'
-import { getAppPath } from './utils'
 
 function isSymlinkValid(symlinkPath: string, expectedTarget: string): boolean {
   try {
@@ -53,7 +52,7 @@ export async function retryInstallCLI(): Promise<{ success: boolean }> {
     // Reset error flag
     const cfg = config.loadSettings(app)
     cfg.general.cliInstallError = false
-    config.saveSettings( cfg)
+    config.saveSettings(app, cfg)
 
     // Attempt installation
     return {
@@ -88,7 +87,7 @@ async function installMacOSCLI(fallbackMethod: boolean): Promise<boolean> {
 }
 
 async function installLinuxCLI(fallbackMethod: boolean): Promise<boolean> {
-  const appPath = getAppPath( 'exe')
+  const appPath = app.getPath('exe')
   const appDir = path.dirname(appPath)
   const sourcePath = path.join(appDir, 'resources', 'cli', 'bin', 'witsy')
 
@@ -110,7 +109,7 @@ async function installUnixCLI(
   elevatedInstall: (sourcePath: string, symlinkPath: string) => void
 ): Promise<boolean> {
 
-  const t = useI18n()
+  const t = useI18n(app)
   const symlinkPath = '/usr/local/bin/witsy'
 
   try {
@@ -168,7 +167,7 @@ async function installUnixCLI(
           // Record error in config
           const cfg = config.loadSettings(app)
           cfg.general.cliInstallError = true
-          config.saveSettings( cfg)
+          config.saveSettings(app, cfg)
         }
 
       }
@@ -186,7 +185,7 @@ async function installUnixCLI(
 
 async function installWindowsCLI(): Promise<boolean> {
 
-  const appPath = getAppPath( 'exe')
+  const appPath = app.getPath('exe')
   const appDir = path.dirname(appPath)
 
   // Detect if we're running under Squirrel (versioned app-X.X.X folder)

@@ -1,6 +1,6 @@
 
 import { anyDict } from 'types/index'
-import electron from 'electron'
+import { App } from 'electron'
 import { createI18n } from './i18n.base'
 import { loadSettings } from './config'
 
@@ -14,52 +14,51 @@ import pt from '@root/locales/pt.json'
 import zh from '@root/locales/zh.json'
 import ja from '@root/locales/ja.json'
 
-import fs from 'fs'
 import path from 'path'
-import { getAppPath } from './utils'
+import fs from 'fs'
 
 let messages: anyDict = {}
 
-export const getLocaleUI = (): string => {
+export const getLocaleUI = (app: App): string => {
 
   // load settings
-  const config = loadSettings()
+  const config = loadSettings(app)
   if (config.general.locale?.length) {
     return config.general.locale
   }
 
   // get system locale
-  const locale = electron.app.getLocale()
+  const locale = app.getLocale()
   return locale
 
 }
 
-export const getLocaleLLM = (): string => {
+export const getLocaleLLM = (app: App): string => {
 
   // load settings
-  const config = loadSettings()
+  const config = loadSettings(app)
   if (config.llm.locale?.length) {
     return config.llm.locale
   }
 
   // default to UI locale
-  return getLocaleUI()
+  return getLocaleUI(app)
 
 }
 
-export const useI18n = (): CallableFunction => {
-  const locale = getLocaleUI()
-  const i18n = createI18n(getLocaleMessages(), locale)
+export const useI18n = (app: App): CallableFunction => {
+  const locale = getLocaleUI(app)
+  const i18n = createI18n(getLocaleMessages(app), locale)
   return i18n.global.t as CallableFunction
 }
 
-export const useI18nLlm = (): CallableFunction => {
-  const locale = getLocaleLLM()
-  const i18n = createI18n(getLocaleMessages(), locale)
+export const useI18nLlm = (app: App): CallableFunction => {
+  const locale = getLocaleLLM(app)
+  const i18n = createI18n(getLocaleMessages(app), locale)
   return i18n.global.t as CallableFunction
 }
 
-export const getLocaleMessages = (): Record<string, any> => {
+export const getLocaleMessages = (app: App): Record<string, any> => {
 
   // already calculated?
   if (Object.keys(messages).length) {
@@ -71,7 +70,7 @@ export const getLocaleMessages = (): Record<string, any> => {
     en, fr, es, de, it, pl, pt, zh, ja
   }
 
-  const userDataPath = getAppPath( 'userData')
+  const userDataPath = app.getPath('userData')
   const localesPath = path.join(userDataPath, 'locales')
 
   // scan folder for all json files and load them

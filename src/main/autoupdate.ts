@@ -26,7 +26,7 @@ export default class AutoUpdater {
     }
 
     // localization
-    const t = useI18n()
+    const t = useI18n(this.app)
 
     // basic setup
     const server = 'https://update.electronjs.org'
@@ -107,7 +107,7 @@ export default class AutoUpdater {
 
   check = () => {
     if (this.downloading) {
-      const t = useI18n()
+      const t = useI18n(this.app)
       dialog.showMessageBox({
         type: 'info',
         message: t('common.appName'),

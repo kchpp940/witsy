@@ -8,7 +8,6 @@ import { anyDict } from 'types/index'
 import defaultSettings from '@root/defaults/settings.json'
 import { favoriteMockEngine } from '../renderer/services/llms/llm'
 import Monitor from './monitor'
-import { getAppPath } from './utils'
 
 type ApiKeyEntry = {
   name: string
@@ -40,20 +39,20 @@ export const setOnSettingsChange = (callback: CallableFunction) => {
   onSettingsChange = callback
 }
 
-export const settingsFilePath = (): string => {
-  const userDataPath = getAppPath( 'userData')
+export const settingsFilePath = (app: App): string => {
+  const userDataPath = app.getPath('userData')
   const settingsFilePath = path.join(userDataPath, 'settings.json')
   return settingsFilePath
 }
 
-export const apiKeysFilePath = (): string => {
-  const userDataPath = getAppPath( 'userData')
+export const apiKeysFilePath = (app: App): string => {
+  const userDataPath = app.getPath('userData')
   const apiKeysFilePath = path.join(userDataPath, 'apiKeys.json')
   return apiKeysFilePath
 }
 
-const engineConfigFilePath = (engine: string): string => {
-  const userDataPath = getAppPath( 'userData')
+const engineConfigFilePath = (app: App, engine: string): string => {
+  const userDataPath = app.getPath('userData')
   const engineModelsFilePath = path.join(userDataPath, 'engines')
   fs.mkdirSync(engineModelsFilePath, { recursive: true })
   return path.join(engineModelsFilePath, `${engine}.json`)
@@ -65,7 +64,7 @@ export const clearAppSettingsCache = (): void => {
   cachedAppConfig = undefined
 }
 
-export const loadSettings = (): Configuration => {
+export const loadSettings = (app: App): Configuration => {
 
   // check cache
   if (cachedAppConfig) {
@@ -73,7 +72,7 @@ export const loadSettings = (): Configuration => {
   }
 
   let data = '{}'
-  const settingsFile = settingsFilePath()
+  const settingsFile = settingsFilePath(app)
   const firstLoad = typeof cachedAppConfig === 'undefined'
   if (firstLoad) {
     console.log('Loading settings from', settingsFile)
@@ -141,7 +140,7 @@ export const loadSettings = (): Configuration => {
       }
 
       // now load the models file
-      const engineConfigFile = engineConfigFilePath(engine)
+      const engineConfigFile = engineConfigFilePath(app, engine)
       if (fs.existsSync(engineConfigFile)) {
         try {
           const engineConfig = fs.readFileSync(engineConfigFile, 'utf-8')
@@ -232,7 +231,7 @@ export const saveSettings = (app: App, config: Configuration, always: boolean = 
       }
 
       // now save it
-      const engineConfigFile = engineConfigFilePath(engine)
+      const engineConfigFile = engineConfigFilePath(app, engine)
       fs.writeFileSync(engineConfigFile, JSON.stringify(engineConfig, null, 2))
 
       // clear clone
@@ -242,7 +241,7 @@ export const saveSettings = (app: App, config: Configuration, always: boolean = 
     }
 
     // save
-    const settingsFile = settingsFilePath()
+    const settingsFile = settingsFilePath(app)
     fs.writeFileSync(settingsFile, JSON.stringify(clone, null, 2))
 
   } catch (error) {

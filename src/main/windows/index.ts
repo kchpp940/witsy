@@ -41,7 +41,7 @@ export const addWindowListener = (listener: WindowListener) => {
 // titlebarOptions
 export const titleBarOptions = (opts?: any): BrowserWindowConstructorOptions => {
 
-  const settings = config.loadSettings();
+  const settings = config.loadSettings(app);
   const isBlueTheme = settings.appearance.darkTint === 'blue';
 
   opts = {

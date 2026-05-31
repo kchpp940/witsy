@@ -142,6 +142,18 @@
     "realtime": {
       "type": "electron",
       "key": "none"
+    },
+    "studio": {
+      "type": "electron",
+      "key": "I",
+      "meta": true,
+      "alt": true
+    },
+    "forge": {
+      "type": "electron",
+      "key": "F",
+      "meta": true,
+      "alt": true
     }
   },
   "rag": {
