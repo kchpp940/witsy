@@ -56,13 +56,11 @@
 
 import useEventListener from '@composables/event_listener'
 import useIpcListener from '@composables/ipc_listener'
-import useWorkspaceSwitch from '@composables/useWorkspaceSwitch'
 import Chat from '@models/chat'
 import Dialog from '@renderer/utils/dialog'
 import type { ChatCallbacks, SearchState } from '@screens/Chat.vue'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
-import type { WorkspaceRefreshResult } from '@services/workspace'
 import { CircleXIcon, FolderIcon, FolderInputIcon, FolderPlusIcon, MessageCirclePlusIcon, MessagesSquareIcon, SearchIcon, Trash2Icon } from 'lucide-vue-next'
 import { ChatListMode } from 'types/config'
 import { v4 as uuidv4 } from 'uuid'
@@ -95,23 +93,6 @@ const inputFilter = ref<HTMLInputElement|null>(null)
 const filtering = ref(false)
 const filter = ref('')
 
-const rebuildFromHistory = (historyData: WorkspaceRefreshResult['history']) => {
-  selectMode.value = false
-  filtering.value = false
-  filter.value = ''
-  console.log('[chat-sidebar] rebuilt from history:', {
-    chats: historyData.count,
-    folders: historyData.folderCount
-  })
-}
-
-useWorkspaceSwitch('chat-sidebar', {
-  onSwitchComplete: (context) => {
-    if (context.refreshResult) {
-      rebuildFromHistory(context.refreshResult.history)
-    }
-  }
-})
 
 let panelOffset = 0
 

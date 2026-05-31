@@ -47,6 +47,7 @@ import * as markdown from './markdown';
 import * as debug from './network';
 import * as ollama from './ollama';
 import * as pdf from './pdf';
+import { executeQuickEntry } from './quick_entry';
 import * as scratchpadManager from './scratchpad';
 import * as shortcuts from './shortcuts';
 import * as skills from './skills';
@@ -392,7 +393,7 @@ export const installIpc = (
   });
 
   ipcMain.on(IPC.SETTINGS.OPEN, (event, payload) => {
-    window.openSettingsWindow(payload);
+    executeQuickEntry(app, { target: 'settings', params: payload });
   });
 
   ipcMain.on(IPC.APP.RUN_AT_LOGIN_GET, (event) => {
@@ -571,7 +572,7 @@ export const installIpc = (
   })
 
   ipcMain.on(IPC.CHAT.OPEN, async (_, chatId) => {
-    await window.openMainWindow({ queryParams: { view: 'chat', chatId: chatId } });
+    await executeQuickEntry(app, { target: 'chat', params: { chatId } });
   })
 
   ipcMain.on(IPC.ANYWHERE.PROMPT, async () => {
@@ -606,7 +607,7 @@ export const installIpc = (
   });
 
   ipcMain.on(IPC.DOCREPO.OPEN, (_, create?: boolean) => {
-    window.openMainWindow({ queryParams: { view: 'docrepos', create: create } });
+    executeQuickEntry(app, { target: 'docrepos', params: { create } });
   });
 
   ipcMain.on(IPC.DOCREPO.LIST, (event, workspaceId: string) => {
@@ -856,18 +857,7 @@ export const installIpc = (
   });
 
   ipcMain.on(IPC.SCRATCHPAD.OPEN, async (_, { uuid }) => {
-    // Switch main window to scratchpad mode instead of opening new window
-    if (window.mainWindow) {
-      window.mainWindow.show();
-      window.mainWindow.focus();
-
-      const params: any = {
-        view: 'scratchpad',
-        scratchpadId: uuid
-      };
-
-      window.emitIpcEvent(window.mainWindow, 'query-params', params);
-    }
+    executeQuickEntry(app, { target: 'scratchpad', params: { scratchpadId: uuid } });
   });
 
   ipcMain.on(IPC.SCRATCHPAD.LIST, (event, workspaceId) => {
@@ -1073,11 +1063,11 @@ export const installIpc = (
   })
 
   ipcMain.on(IPC.STUDIO.START, () => {
-    window.openDesignStudioWindow();
+    executeQuickEntry(app, { target: 'studio' });
   })
 
   ipcMain.on(IPC.VOICE_MODE.START, () => {
-    window.openRealtimeChatWindow();
+    executeQuickEntry(app, { target: 'voice-mode' });
   })
 
   // YouTube transcript handler

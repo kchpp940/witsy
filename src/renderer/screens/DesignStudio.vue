@@ -53,7 +53,6 @@ import DrawingCanvas from '@components/DrawingCanvas.vue'
 import useEventBus from '@composables/event_bus'
 import useEventListener from '@composables/event_listener'
 import useIpcListener from '@composables/ipc_listener'
-import useWorkspaceSwitch from '@composables/useWorkspaceSwitch'
 import Attachment from '@models/attachment'
 import Chat from '@models/chat'
 import Message from '@models/message'
@@ -66,7 +65,7 @@ import VideoCreator from '@services/video'
 import { ImagePlusIcon, ListRestartIcon, PencilIcon, SettingsIcon, Trash2Icon } from 'lucide-vue-next'
 import { FileContents } from 'types/file'
 import { anyDict } from 'types/index'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import History from '../studio/History.vue'
 import Preview from '../studio/Preview.vue'
 import Settings from '../studio/Settings.vue'
@@ -114,6 +113,24 @@ const history = computed(() => {
   return chat.value?.messages.filter((m) => m.role === 'user').reverse() || []
 })
 
+onMounted(() => {
+
+  // we need the media chat
+  initializeChat()
+  store.addListener('workspaceSwitched', initializeChat)
+
+  // events
+  onIpcEvent('delete-media', onDeleteMedia)
+  onIpcEvent('select-all-media', onSelectAll)
+  onDomEvent(document, 'keydown', onKeyDown)
+  onDomEvent(document, 'paste', onPaste)
+
+})
+
+onBeforeUnmount(() => {
+  store.removeListener('workspaceSwitched', initializeChat)
+})
+
 const initializeChat = () => {
   chat.value = store.history.chats.find(chat => chat.uuid === kMediaChatId)
   if (!chat.value) {
@@ -127,21 +144,6 @@ const initializeChat = () => {
     store.history.chats.push(chat.value)
   }
 }
-
-useWorkspaceSwitch('design-studio', {
-  onSwitchComplete: initializeChat
-})
-
-onMounted(() => {
-
-  initializeChat()
-
-  onIpcEvent('delete-media', onDeleteMedia)
-  onIpcEvent('select-all-media', onSelectAll)
-  onDomEvent(document, 'keydown', onKeyDown)
-  onDomEvent(document, 'paste', onPaste)
-
-})
 
 const isSelected = (msg: Message) => {
   return selection.value.some(m => m.uuid === msg.uuid)

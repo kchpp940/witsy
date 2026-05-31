@@ -1,12 +1,9 @@
 
 import { openMainWindow } from './main';
+import { buildViewParamsFromQuickEntry } from 'types/quick_entry';
 
 export const openRealtimeChatWindow = (): void => {
-
   openMainWindow({
-    queryParams: {
-      view: 'voice-mode',
-    }
+    queryParams: buildViewParamsFromQuickEntry({ target: 'voice-mode' })
   });
-
 };

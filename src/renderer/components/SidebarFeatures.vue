@@ -23,17 +23,12 @@
 import { computed } from 'vue'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
+import { FEATURE_CONFIGS, validateQuickEntryConfig, normalizeHiddenFeatures } from 'types/quick_entry'
 
-const features = [
-  { key: 'studio', label: 'designStudio.title' },
-  { key: 'scratchpad', label: 'scratchpad.title' },
-  { key: 'dictation', label: 'transcribe.title' },
-  { key: 'voiceMode', label: 'realtimeChat.title' },
-  { key: 'computerUse', label: 'computerUse.title' },
-].filter(f => store.isFeatureEnabled(f.key))
+const features = FEATURE_CONFIGS.filter(f => store.isFeatureEnabled(f.key))
 
 const hiddenFeatures = computed(() => {
-  return store.workspace?.hiddenFeatures || []
+  return normalizeHiddenFeatures(store.workspace?.hiddenFeatures || [])
 })
 
 const emit = defineEmits(['save'])
@@ -41,18 +36,22 @@ const emit = defineEmits(['save'])
 const onToggleFeature = (featureKey: string) => {
   if (!store.workspace) return
 
-  const hidden = store.workspace.hiddenFeatures || []
-  const index = hidden.indexOf(featureKey)
+  const normalized = normalizeHiddenFeatures(store.workspace.hiddenFeatures || [])
+  const index = normalized.indexOf(featureKey)
 
   if (index === -1) {
-    // Feature is visible, hide it
-    hidden.push(featureKey)
+    normalized.push(featureKey)
   } else {
-    // Feature is hidden, show it
-    hidden.splice(index, 1)
+    normalized.splice(index, 1)
   }
 
-  store.workspace.hiddenFeatures = hidden
+  const validation = validateQuickEntryConfig({ hiddenFeatures: normalized })
+  if (!validation.valid) {
+    console.warn('[SidebarFeatures] Validation failed:', validation.errors)
+    return
+  }
+
+  store.workspace.hiddenFeatures = normalized
   emit('save')
 }
 

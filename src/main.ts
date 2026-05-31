@@ -45,6 +45,7 @@ import * as agents from './main/agents';
 import * as backup from './main/backup';
 import * as config from './main/config';
 import * as menu from './main/menu';
+import { executeQuickEntry } from './main/quick_entry';
 import * as shortcuts from './main/shortcuts';
 import * as webview from './main/webview';
 import * as window from './main/window';
@@ -117,11 +118,13 @@ const installMenu = () => {
     quit: app.quit,
     checkForUpdates: autoUpdater.check,
     quickPrompt: PromptAnywhere.open,
-    openMain: window.openMainWindow,
-    scratchpad: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } }),
-    settings: window.openSettingsWindow,
-    studio: window.openDesignStudioWindow,
-    forge: window.openAgentForgeWindow,
+    openMain: (opts) => opts?.queryParams 
+      ? executeQuickEntry(app, opts.queryParams)
+      : executeQuickEntry(app, { target: 'chat' }),
+    scratchpad: () => executeQuickEntry(app, { target: 'scratchpad' }),
+    settings: () => executeQuickEntry(app, { target: 'settings' }),
+    studio: () => executeQuickEntry(app, { target: 'studio' }),
+    forge: () => executeQuickEntry(app, { target: 'forge' }),
     backupExport: async () => await backup.exportBackup(app),
     backupImport: async () => await backup.importBackup(app, quitApp),
     importMarkdown: async () => await importMarkdown(app, settings.workspaceId),
@@ -133,15 +136,15 @@ const installMenu = () => {
 const registerShortcuts = () => {
   shortcuts.registerShortcuts(app, {
     prompt: PromptAnywhere.open,
-    chat: () => window.openMainWindow({ queryParams: { view: 'chat' } }),
+    chat: () => executeQuickEntry(app, { target: 'chat' }),
     command: () => Commander.initCommand(app),
     readaloud: () => ReadAloud.read(app),
     dictation: Dictation.initDictation,
-    audioBooth: window.openAudioBooth,
-    scratchpad: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } }),
-    realtime: window.openRealtimeChatWindow,
-    studio: window.openDesignStudioWindow,
-    forge: window.openAgentForgeWindow,
+    audioBooth: () => executeQuickEntry(app, { target: 'booth' }),
+    scratchpad: () => executeQuickEntry(app, { target: 'scratchpad' }),
+    realtime: () => executeQuickEntry(app, { target: 'voice-mode' }),
+    studio: () => executeQuickEntry(app, { target: 'studio' }),
+    forge: () => executeQuickEntry(app, { target: 'forge' }),
   });
   keyMonitor?.reload();
 }
@@ -258,15 +261,15 @@ app.whenReady().then(async () => {
     dictation = new Dictation(app)
     keyMonitor = new KeyMonitor(app, {
       prompt: { onDown: () => {}, onUp: PromptAnywhere.open },
-      chat: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'chat' } }) },
+      chat: { onDown: () => {}, onUp: () => executeQuickEntry(app, { target: 'chat' }) },
       command: { onDown: () => {}, onUp: () => Commander.initCommand(app) },
       readaloud: { onDown: () => {}, onUp: () => ReadAloud.read(app) },
       dictation: { onDown: () => dictation.onShortcutDown(), onUp: () => dictation.onShortcutUp() },
-      audioBooth: { onDown: () => {}, onUp: window.openAudioBooth },
-      scratchpad: { onDown: () => {}, onUp: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } }) },
-      realtime: { onDown: () => {}, onUp: window.openRealtimeChatWindow },
-      studio: { onDown: () => {}, onUp: window.openDesignStudioWindow },
-      forge: { onDown: () => {}, onUp: window.openAgentForgeWindow },
+      audioBooth: { onDown: () => {}, onUp: () => executeQuickEntry(app, { target: 'booth' }) },
+      scratchpad: { onDown: () => {}, onUp: () => executeQuickEntry(app, { target: 'scratchpad' }) },
+      realtime: { onDown: () => {}, onUp: () => executeQuickEntry(app, { target: 'voice-mode' }) },
+      studio: { onDown: () => {}, onUp: () => executeQuickEntry(app, { target: 'studio' }) },
+      forge: { onDown: () => {}, onUp: () => executeQuickEntry(app, { target: 'forge' }) },
     });
     keyMonitor.start();
   }

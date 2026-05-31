@@ -331,6 +331,48 @@ export type DocReposViewParams = ViewParams & {
   query?: string
 }
 
+// QuickEntry Protocol - Unified entry point for all window/view navigation
+export type QuickEntryTarget = 
+  | 'chat' 
+  | 'scratchpad' 
+  | 'studio' 
+  | 'booth' 
+  | 'voice-mode' 
+  | 'agents' 
+  | 'docrepos' 
+  | 'mcp' 
+  | 'settings' 
+  | 'forge'
+  | `webapp-${string}`
+
+export type QuickEntryAction = 
+  | 'new-chat' 
+  | 'create' 
+  | 'search' 
+  | 'select' 
+  | 'addDocument'
+  | 'open-chat'
+  | 'open-scratchpad'
+  | string
+
+export type QuickEntryParams = {
+  target: QuickEntryTarget
+  workspaceId?: string
+  action?: QuickEntryAction
+  params?: anyDict
+}
+
+export type QuickEntryParseResult = {
+  success: boolean
+  params?: QuickEntryParams
+  error?: string
+}
+
+export type QuickEntryNormalizedParams = QuickEntryParams & {
+  target: QuickEntryTarget
+  normalized: true
+}
+
 export type LocalSearchResponse = {
   error?: 'captcha' | 'unknown'
   results?: LocalSearchResult[]

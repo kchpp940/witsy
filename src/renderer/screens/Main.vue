@@ -67,6 +67,7 @@ import useEventBus from '@composables/event_bus'
 import useIpcListener from '@composables/ipc_listener'
 import useWebappManager from '@composables/webapp_manager'
 import Dialog from '@renderer/utils/dialog'
+import { parseQuickEntry, getTargetWindowMode } from 'types/quick_entry'
 import AgentForge from '@screens/AgentForge.vue'
 import AudioBooth from '@screens/AudioBooth.vue'
 import Chat from '@screens/Chat.vue'
@@ -81,7 +82,7 @@ import WebAppViewer from '@screens/WebAppViewer.vue'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { ActivityIcon, CloudDownloadIcon } from 'lucide-vue-next'
-import { anyDict } from 'types/index'
+import { anyDict, MainWindowMode } from 'types/index'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const { onBusEvent } = useEventBus()
@@ -169,12 +170,27 @@ onMounted(() => {
 
 const processQueryParams = (params: anyDict) => {
   console.log('[main] processing query params', JSON.stringify(params))
-  if (params.view) {
 
-    // switch and save params
-    onMode(params.view)
-    viewParams.value = params
+  const parseResult = parseQuickEntry(params)
+  if (!parseResult.success || !parseResult.params) {
+    console.warn('[main] QuickEntry parse failed:', parseResult.error)
+    if (mode.value === 'none') {
+      onMode('chat')
+    }
+    return
+  }
 
+  const normalized = parseResult.params
+  const windowMode = getTargetWindowMode(normalized.target) as MainWindowMode
+
+  console.log('[main] QuickEntry normalized:', JSON.stringify(normalized))
+
+  if (windowMode) {
+    onMode(windowMode)
+    viewParams.value = {
+      ...normalized.params,
+      action: normalized.action
+    }
   } else if (mode.value === 'none') {
     onMode('chat')
   }

@@ -1,12 +1,9 @@
 
 import { openMainWindow } from './main';
+import { buildViewParamsFromQuickEntry } from 'types/quick_entry';
 
 export const openAudioBooth = (): void => {
-
   openMainWindow({
-    queryParams: {
-      view: 'booth',
-    }
+    queryParams: buildViewParamsFromQuickEntry({ target: 'booth' })
   });
-  
 }

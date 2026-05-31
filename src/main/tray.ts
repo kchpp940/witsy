@@ -7,6 +7,7 @@ import Dictation from './automations/dictation';
 import AutoUpdater from './autoupdate';
 import { loadSettings } from './config';
 import { useI18n } from './i18n';
+import { executeQuickEntry } from './quick_entry';
 import * as shortcuts from './shortcuts';
 import * as window from './window';
 
@@ -113,7 +114,7 @@ export default class {
       {
         label: t('tray.menu.mainWindow'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.main),
-        click: () => window.openMainWindow({ queryParams: { view: 'chat'} }),
+        click: () => executeQuickEntry(this.app, { target: 'chat' }),
       },
       {
         label: t('tray.menu.quickPrompt'),
@@ -131,22 +132,22 @@ export default class {
       {
         label: t('tray.menu.scratchpad'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.scratchpad),
-        click: () => window.openMainWindow({ queryParams: { view: 'scratchpad' } })
+        click: () => executeQuickEntry(this.app, { target: 'scratchpad' })
       },
       {
         label: t('tray.menu.designStudio'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.studio),
-        click: () => window.openDesignStudioWindow(),
+        click: () => executeQuickEntry(this.app, { target: 'studio' }),
       },
       {
         label: t('tray.menu.audioBooth'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.audioBooth),
-        click: () => window.openAudioBooth(),
+        click: () => executeQuickEntry(this.app, { target: 'booth' }),
       },
       {
         label: t('tray.menu.voiceMode'),
         accelerator: shortcuts.shortcutAccelerator(configShortcuts?.realtime),
-        click: () => window.openRealtimeChatWindow(),
+        click: () => executeQuickEntry(this.app, { target: 'voice-mode' }),
       },
       {
         type: 'separator'
@@ -166,7 +167,7 @@ export default class {
       },
       {
         label: t('tray.menu.settings'),
-        click: () => window.openSettingsWindow()
+        click: () => executeQuickEntry(this.app, { target: 'settings' })
       },
     ])
 
