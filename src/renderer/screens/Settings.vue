@@ -45,6 +45,7 @@
 <script setup lang="ts">
 
 import useIpcListener from '@composables/ipc_listener'
+import useWorkspaceSwitch from '@composables/useWorkspaceSwitch'
 import { installTabs, showActiveTab } from '@renderer/utils/tabs'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
@@ -118,6 +119,19 @@ const settings = [
   settingsAdvanced,
   settingsSidebar
 ]
+
+const reloadAllSettings = () => {
+  for (const setting of settings) {
+    setting.value?.load()
+  }
+}
+
+useWorkspaceSwitch('settings', {
+  onSwitchComplete: (context) => {
+    console.log('[settings] workspace switched, reloading settings for:', context.toWorkspaceId)
+    reloadAllSettings()
+  }
+})
 
 onMounted(async () => {
 

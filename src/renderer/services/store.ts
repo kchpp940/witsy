@@ -10,15 +10,14 @@ import { loadAgents } from './agents'
 import { loadCommands } from './commands'
 import LlmFactory, { ILlmManager } from './llms/llm'
 import LlmManager from './llms/manager'
+import { workspaceSwitcher } from './workspace'
 
 export { kDefaultWorkspaceId, kMediaChatId } from '@/consts'
 export const kReferenceParamValue = '<media>'
 
-// Flags to ensure IPC listeners are only registered once
 let settingsListenerRegistered = false
 let historyListenerRegistered = false
 
-// Reset function for testing - allows re-registration of listeners
 export const resetStoreListeners = () => {
   settingsListenerRegistered = false
   historyListenerRegistered = false
@@ -67,20 +66,11 @@ export const store: Store = reactive({
   },
 
   activateWorkspace: async (workspaceId: string): Promise<void> => {
-
-    // update settings
-    store.config.workspaceId = workspaceId
-    store.saveSettings()
-
-    // reload data for the new workspace
-    store.loadWorkspace()
-    store.loadHistory()
-    store.loadExperts()
-    store.loadAgents()
-
-    // notify listeners
-    for (const listener of store.listeners['workspaceSwitched'] || []) {
-      listener()
+    const success = await workspaceSwitcher.switchWorkspace(workspaceId)
+    if (success) {
+      for (const listener of store.listeners['workspaceSwitched'] || []) {
+        listener()
+      }
     }
   },
 
@@ -90,15 +80,12 @@ export const store: Store = reactive({
 
   loadSettings: (): void => {
 
-    // load settings
     loadSettings()
     loadWorkspace()
 
-    // we need to check the model list versions
     const llmManager = LlmFactory.manager(store.config) as LlmManager
     llmManager.checkModelsCapabilities()
 
-    // subscribe to file changes (only once)
     if (!settingsListenerRegistered) {
       settingsListenerRegistered = true
       window.api._on('file-modified', (file) => {
@@ -118,10 +105,8 @@ export const store: Store = reactive({
 
   loadHistory: (): void => {
 
-    // load history
     loadHistory()
 
-    // subscribe to file changes (only once)
     if (!historyListenerRegistered) {
       historyListenerRegistered = true
       window.api._on('file-modified', (file) => {
@@ -148,10 +133,6 @@ export const store: Store = reactive({
 
   load: async (): Promise<void> => {
 
-    //perf
-    //const start = Date.now()
-
-    // load data
     store.loadSettings()
     store.loadWorkspace()
     store.loadCommands()
@@ -159,7 +140,6 @@ export const store: Store = reactive({
     store.loadExperts()
     store.loadAgents()
 
-    // load models and select valid engine
     const llmManager: ILlmManager = LlmFactory.manager(store.config)
     await llmManager.initModels()
     if (!llmManager.isEngineReady(store.config.llm.engine)) {
@@ -171,10 +151,6 @@ export const store: Store = reactive({
         }
       }
     }
-
-    // perf
-    //console.log(`Store loaded in ${Date.now() - start}ms`)
-
 
   },
 
@@ -202,7 +178,6 @@ export const store: Store = reactive({
 
   addChat: (chat: Chat, folderId?: string): void => {
 
-    // add to folder
     if (folderId) {
       const folder = store.history.folders.find((f) => f.id === folderId)
       if (folder) {
@@ -210,7 +185,6 @@ export const store: Store = reactive({
       }
     }
 
-    // add to history
     store.history.chats.push(chat)
     store.saveHistory()
 
@@ -218,12 +192,10 @@ export const store: Store = reactive({
 
   removeChat: (chat: Chat): void => {
 
-    // remove from folders
     for (const folder of store.history.folders) {
       folder.chats = folder.chats.filter((id) => id !== chat.uuid)
     }
 
-    // remove from history
     store.history.chats = store.history.chats.filter((c) => c.uuid !== chat.uuid)
     store.saveHistory()
 
@@ -237,23 +209,14 @@ export const store: Store = reactive({
     store.saveHistory()
   },
 
-  // addPadPrompt: (prompt: string): void => {
-  //   store.history.padPrompts = store.history.padPrompts.filter((p) => p !== prompt)
-  //   store.history.padPrompts.push(prompt)
-  //   store.history.padPrompts = store.history.padPrompts.slice(-100)
-  //   store.saveHistory()
-  // },
-
   saveHistory: (): void => {
 
     try {
 
-      // do not overwrite newer version
       if (store.history.version > kHistoryVersion) {
         return
       }
 
-      // we need to srip attachment contents
       const history = {
         version: store.history.version,
         folders: JSON.parse(JSON.stringify(store.history.folders)),
@@ -261,7 +224,6 @@ export const store: Store = reactive({
           return chat.messages.length > 1 || store.history.folders.find((folder) => folder.chats.includes(chat.uuid))
         }),
         quickPrompts: JSON.parse(JSON.stringify(store.history.quickPrompts || [])),
-        //padPrompts: JSON.parse(JSON.stringify(store.history.padPrompts || [])),
       }
       for (const chat of history.chats) {
         for (const message of chat.messages) {
@@ -271,7 +233,6 @@ export const store: Store = reactive({
         }
       }
       
-      // save
       window.api.history.save(store.config.workspaceId, history)
   
     } catch (error) {
@@ -287,12 +248,6 @@ export const store: Store = reactive({
 })
 
 const loadSettings = (): void => {
-  
-  // we don't want to reassign store.config
-  // as others are referencing it directly
-  // so we update locally instead
-  // in store.test.ts: expect(store.config).toBe(backup)
-  // checks exactly for that
   const updated = window.api.config.load()
   const newKeys = Object.keys(updated)
   const obsoleteKeys = Object.keys(store.config).filter((key) => !newKeys.includes(key))
@@ -304,8 +259,6 @@ const loadSettings = (): void => {
     // @ts-expect-error direct key access
     store.config[key] = updated[key]
   }
-
-
 }
 
 const loadWorkspace = (): void => {
@@ -313,7 +266,6 @@ const loadWorkspace = (): void => {
   if (loaded) {
     store.workspace = loaded
   } else {
-    // Initialize default workspace if none exists
     store.workspace = {
       uuid: store.config.workspaceId,
       name: 'Default Workspace'
@@ -325,21 +277,17 @@ const loadHistory = (): void => {
 
   try {
 
-    // reset
-    store.history = { version: undefined, folders: [], chats: [], quickPrompts: [], /*padPrompts: []*/ }
+    store.history = { version: undefined, folders: [], chats: [], quickPrompts: [] }
 
-    // load and check version
     const history = window.api.history.load(store.config.workspaceId)
     if (history.version > kHistoryVersion) {
       store.history.version = history.version
       return
     }
 
-    // update local
     store.history.version = history.version
     store.history.folders = history.folders || []
     store.history.quickPrompts = history.quickPrompts || []
-    //store.history.padPrompts = history.padPrompts || []
     for (const jsonChat of history.chats) {
       const chat = Chat.fromJson(jsonChat)
       store.history.chats.push(chat)
@@ -353,43 +301,32 @@ const loadHistory = (): void => {
 
 }
 
-// 
 const mergeHistory = (jsonHistory: History): void => {
 
-  // only if loaded
   if (!store.history) {
     return
   }
 
-  // overwrite folders and prompts
   store.history.folders = jsonHistory.folders || []
   store.history.quickPrompts = jsonHistory.quickPrompts || []
-  //store.history.padPrompts = jsonHistory.padPrompts || []
   
-  // get the current ids and new ids
   const currentIds = store.history.chats.map((chat) => chat.uuid)
   const newIds = jsonHistory.chats.map((chat) => chat.uuid)
 
-  // remove deleted chats
   const deletedIds = currentIds.filter((id) => !newIds.includes(id))
-  //console.log(`Deleting ${deletedIds.length} chats`)
   if (deletedIds.length > 0) {
     store.history.chats = store.history.chats.filter((chat) => !deletedIds.includes(chat.uuid))
   }
 
-  // add the new chats
   const addedIds = newIds.filter((id) => !currentIds.includes(id))
-  //console.log(`Adding ${addedIds.length} chats`)
   for (const addedId of addedIds) {
     const chat = Chat.fromJson(jsonHistory.chats.find((chat) => chat.uuid === addedId))
     store.history.chats.push(chat)
   }
 
-  // patch the existing chats
   for (const chat of store.history.chats) {
     const jsonChat = jsonHistory.chats.find((c) => c.uuid === chat.uuid)
     if (jsonChat) {
-      //console.log(`Patching chat ${chat.uuid}`)
       chat.patchFromJson(jsonChat)
     }
   }

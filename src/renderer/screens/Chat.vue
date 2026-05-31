@@ -17,6 +17,7 @@ import { SendPromptParams } from '@components/Prompt.vue'
 import useEventBus from '@composables/event_bus'
 import useEventListener from '@composables/event_listener'
 import useIpcListener from '@composables/ipc_listener'
+import useWorkspaceSwitch from '@composables/useWorkspaceSwitch'
 import Chat from '@models/chat'
 import Message from '@models/message'
 import Dialog from '@renderer/utils/dialog'
@@ -32,7 +33,8 @@ import { store } from '@services/store'
 import { LlmChunk, LlmChunkContent } from 'multi-llm-ts'
 import { A2APromptOpts, Agent } from 'types/agents'
 import { strDict } from 'types/index'
-import { computed, nextTick, onMounted, PropType, provide, Ref, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, PropType, provide, Ref, ref, watch } from 'vue'
+import { workspaceServices, WorkspaceRefreshResult } from '@services/workspace'
 import AgentPicker from './AgentPicker.vue'
 import ChatEditor, { ChatEditorCallback } from './ChatEditor.vue'
 
@@ -191,6 +193,40 @@ const cleanupSession = (chatId: string) => {
   }
 }
 
+const cleanupAllSessions = () => {
+  for (const chatId of Object.keys(sessions.value)) {
+    sessions.value[chatId]?.abortController?.abort()
+  }
+  sessions.value = {}
+  activeSessionId.value = null
+  latestChunk.value = null
+}
+
+const restoreChatState = (historyData: WorkspaceRefreshResult['history']) => {
+  if (historyData.chats.length > 0) {
+    const lastChat = historyData.chats[0]
+    setActiveSession(lastChat.uuid, lastChat)
+    latestChunk.value = null
+    console.log('[chat] restored session from history:', lastChat.uuid)
+  } else {
+    onNewChat()
+    console.log('[chat] no history, created new chat')
+  }
+}
+
+useWorkspaceSwitch('chat', {
+  onSwitchComplete: (context) => {
+    const { refreshResult } = context
+    if (refreshResult) {
+      console.log('[chat] workspace switched, history loaded:', {
+        chatCount: refreshResult.history.count,
+        folderCount: refreshResult.history.folderCount
+      })
+      restoreChatState(refreshResult.history)
+    }
+  }
+})
+
 const setSessionStatus = (chatId: string, status: ChatSessionStatus) => {
   const session = sessions.value[chatId]
   if (session) {
@@ -238,6 +274,16 @@ onMounted(() => {
 
   // init a new chat
   onNewChat()
+
+  // register chat cleanup task for workspace switch
+  workspaceServices.cleanup.registerTask({
+    id: 'chat-abort-sessions',
+    name: 'Abort chat sessions and clear state',
+    priority: 100,
+    execute: () => {
+      cleanupAllSessions()
+    }
+  })
 
   // events (only global ones - others use chat-callbacks via provide/inject)
   onBusEvent('new-chat', onNewChat)
@@ -289,6 +335,10 @@ onMounted(() => {
     }
   }, { immediate: true })
 
+})
+
+onBeforeUnmount(() => {
+  workspaceServices.cleanup.unregisterTask('chat-abort-sessions')
 })
 
 const onNewChat = async (payload?: any) => {

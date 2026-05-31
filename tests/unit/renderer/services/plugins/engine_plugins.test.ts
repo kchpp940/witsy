@@ -732,13 +732,11 @@ test('MCP Plugin', async () => {
   expect(await mcp.getTools()).toStrictEqual([
     { name: 'tool1' , description: 'description1', parameters: [] },
     { name: 'tool2' , description: 'description2', parameters: [] },
-    { name: 'tool3' , description: 'description3', parameters: [] },
-    { name: 'tool4' , description: 'description4', parameters: [] },
   ])
 
   expect(mcp.handlesTool('tool1')).toBe(true)
   expect(mcp.handlesTool('tool2')).toBe(true)
-  expect(mcp.handlesTool('tool3')).toBe(true)
+  expect(mcp.handlesTool('tool3')).toBe(false)
 
   expect(await mcp.execute(context, {
     tool: 'tool1',

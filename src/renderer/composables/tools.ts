@@ -2,7 +2,6 @@ import { Configuration } from 'types/config'
 import { availablePlugins, PluginInstance } from '@services/plugins/plugins'
 import { normalizeToToolDefinition, Plugin } from 'multi-llm-ts'
 import McpPlugin from '@services/plugins/mcp'
-import { useMcpState } from '@composables/useMcpState'
 
 export type Tool = {
   id: string
@@ -18,8 +17,6 @@ export type ToolCatalog = {
 }
 
 export function useTools() {
-
-  const { originalToolName } = useMcpState()
 
   const getAllAvailableTools = async (config: Configuration): Promise<ToolCatalog> => {
     
@@ -40,7 +37,7 @@ export function useTools() {
 
           const id = normalizedTool.name
           const name = plugin instanceof McpPlugin
-            ? originalToolName(id)
+            ? window.api.mcp.originalToolName(id)
             : id
 
           const tool: Tool = {

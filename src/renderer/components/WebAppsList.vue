@@ -75,6 +75,7 @@ import { icons, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-vue-next'
 import { ref } from 'vue'
 import Dialog from '@renderer/utils/dialog'
 import useReorderTable from '@composables/reorder_table'
+import useWorkspaceSwitch from '@composables/useWorkspaceSwitch'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
 import { WebApp } from 'types/workspace'
@@ -163,6 +164,13 @@ const load = () => {
   evictionMinutes.value = store.config.general.webappEvictionMinutes || 30
   selected.value = null
 }
+
+useWorkspaceSwitch('webapps-list', {
+  onSwitchComplete: (context) => {
+    console.log('[webapps] workspace switched, reloading for:', context.toWorkspaceId)
+    load()
+  }
+})
 
 defineExpose({ load })
 

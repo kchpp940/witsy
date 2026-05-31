@@ -1,12 +1,12 @@
 
 import { Size } from 'electron'
-import { Attachment as IAttachmentBase, Message as IMessageBase, LlmChunk, LlmChunkTool, LlmModelOpts, LlmToolCall, LlmUsage } from 'multi-llm-ts'
+import { Attachment as IAttachmentBase, Message as IMessageBase, LlmChunk, LlmChunkTool, LlmModelOpts, LlmToolCall, LlmUsage, PluginTool } from 'multi-llm-ts'
 import { Application, RunCommandParams } from './automation'
 import { Configuration } from './config'
 import { FileContents, FileDownloadParams, FilePickParams, FileSaveParams, FileStats } from './file'
 import { ListDirectoryResponse } from './filesystem'
 import { ToolSelection } from './llm'
-import { McpInstallStatus, McpServer, McpState } from './mcp'
+import { McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from './mcp'
 import { AddDocumentOptions, DocRepoQueryResponseItem, DocumentBase, DocumentQueueItem, SourceType } from './rag'
 import { Skill, SkillFileReadResult, SkillInstallResult, SkillSaveResult, SkillHeader, SkillUninstallResult } from './skills'
 import { Workspace, WorkspaceHeader } from './workspace'
@@ -540,16 +540,20 @@ declare global {
       }
       mcp: {
         isAvailable(): boolean
+        getServers(): McpServer[]
         editServer(server: McpServer): Promise<boolean>
         deleteServer(uuid: string): Promise<boolean>
         getInstallCommand(registry: string, server: string): string
         installServer(registry: string, server: string, apiKey: string): Promise<McpInstallStatus>
         reload(): Promise<void>
         restartServer(uuid: string): Promise<boolean>
-        getState(): McpState
-        setOAuthPending(serverUuid: string, pending: boolean): void
+        getStatus(): McpStatus
+        getAllServersWithTools(): Promise<McpServerWithTools[]>
+        getServerTools(uuid: string): Promise<McpTool[]>
+        getLlmTools(): Promise<PluginTool[]>
         callTool(name: string, parameters: anyDict, signalId?: string): any
         cancelTool(signalId: string): void
+        originalToolName(name: string): string
         detectOAuth(type: 'http' | 'sse', url: string, headers: Record<string, string>): Promise<any>
         startOAuthFlow(type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string>
         completeOAuthFlow(serverUuid: string, authCode: string): Promise<boolean>

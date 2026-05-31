@@ -150,11 +150,8 @@ import { computed, ref } from 'vue'
 import { JsonViewer } from 'vue3-json-viewer'
 import { McpServer, McpTool } from 'types/mcp'
 import { t } from '@services/i18n'
-import { useMcpState } from '@composables/useMcpState'
 import ModalDialog from './ModalDialog.vue'
 import Loader from './Loader.vue'
-
-const { getServerTools } = useMcpState()
 
 const dialog = ref<InstanceType<typeof ModalDialog>>()
 const server = ref<McpServer>()
@@ -248,7 +245,7 @@ const onExecute = async () => {
 const show = async (srv: McpServer) => {
 
   server.value = srv
-  tools.value = getServerTools(server.value.uuid)
+  tools.value = await window.api.mcp.getServerTools(server.value.uuid)
   selectedTool.value = tools.value[0] || null
   parameters.value = {}
   result.value = null

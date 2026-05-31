@@ -9,7 +9,7 @@ import { exec } from 'child_process'
 import { app, App } from 'electron'
 import { PluginParameter, PluginTool } from 'multi-llm-ts'
 import { anyDict } from 'types/index'
-import { McpCacheInfo, McpClient, McpInstallStatus, McpOAuthInfo, McpOAuthStatus, McpServer, McpServerEntry, McpServerHealth, McpState, McpTool } from 'types/mcp'
+import { McpClient, McpInstallStatus, McpServer, McpServerWithTools, McpStatus, McpTool } from 'types/mcp'
 import { loadSettings, saveSettings, settingsFilePath } from './config'
 import { useI18n } from './i18n'
 import McpOAuthManager from './mcp_auth'
@@ -53,12 +53,6 @@ export default class Mcp {
   currentConfig: string|null
   clients: McpClient[]
   logs: { [key: string]: string[] }
-  lastErrors: { [key: string]: string|null }
-  needsReauth: Set<string>
-  pendingOAuthFlows: Set<string>
-  oauthRefreshResults: Map<string, { succeeded: boolean, error?: string, timestamp: number }>
-  invalidatedCache: Set<string>
-  loadingCache: Set<string>
   oauthManager: McpOAuthManager
   toolsCache: Map<string, ToolsCacheEntry>
 
@@ -68,12 +62,6 @@ export default class Mcp {
     this.monitor = null
     this.currentConfig = null
     this.logs = {}
-    this.lastErrors = {}
-    this.needsReauth = new Set()
-    this.pendingOAuthFlows = new Set()
-    this.oauthRefreshResults = new Map()
-    this.invalidatedCache = new Set()
-    this.loadingCache = new Set()
     this.oauthManager = new McpOAuthManager(app)
     this.toolsCache = new Map()
   }
@@ -93,17 +81,12 @@ export default class Mcp {
 
     try {
 
-      this.loadingCache.add(uuid)
-      emitIpcEventToAll('mcp-servers-updated')
-
+      // Cache miss or expired, fetch new tools
       const tools = await client.client.listTools()
       this.toolsCache.set(uuid, {
         tools,
         timestamp: Date.now()
       })
-      this.loadingCache.delete(uuid)
-      this.invalidatedCache.delete(uuid)
-      emitIpcEventToAll('mcp-servers-updated')
       
       return tools
 
@@ -111,16 +94,11 @@ export default class Mcp {
 
       console.error(`[mcp] Failed to get tools from MCP server ${client.server.url}:`, e)
       this.logs[uuid].push(`[mcp] Failed to get tools`)
-      const error = e as Error
-      this.lastErrors[uuid] = error.message
       this.toolsCache.set(uuid, {
         tools: null,
         timestamp: 0
       })
-      this.loadingCache.delete(uuid)
-      emitIpcEventToAll('mcp-servers-updated')
       return { tools: [] }
-
     }
 
   }
@@ -128,191 +106,90 @@ export default class Mcp {
   private invalidateToolsCache = (uuid?: string): void => {
     if (uuid) {
       this.toolsCache.delete(uuid)
-      this.invalidatedCache.add(uuid)
     } else {
       this.toolsCache.clear()
-      this.invalidatedCache.clear()
-    }
-    emitIpcEventToAll('mcp-servers-updated')
-  }
-
-  private resolveHealth = (server: McpServer): McpServerHealth => {
-    if (server.state === 'disabled') return 'disabled'
-    const cached = this.toolsCache.get(server.uuid)
-    if (cached === undefined) return 'starting'
-    if (cached.tools === null) return 'failed'
-    return 'running'
-  }
-
-  private resolveTools = (server: McpServer): McpTool[] => {
-    const client = this.clients.find(c => c.server.uuid === server.uuid)
-    if (!client) return []
-    const cached = this.toolsCache.get(server.uuid)
-    if (!cached?.tools?.tools) return []
-    return cached.tools.tools
-      .filter((tool: any) => {
-        if (Array.isArray(server.toolSelection) && !server.toolSelection.includes(tool.name)) {
-          return false
-        }
-        return true
-      })
-      .map((tool: any) => ({
-        name: tool.name,
-        function: this.getMappedToolName(server, tool.name),
-        description: tool.description || tool.name,
-        inputSchema: tool.inputSchema,
-      }))
-  }
-
-  private resolveOAuthInfo = (server: McpServer): McpOAuthInfo => {
-    if (!server.oauth) {
-      return {
-        status: 'none',
-        configured: false,
-        expiresAt: null,
-        lastRefreshedAt: null,
-        lastRefreshError: null,
-      }
-    }
-
-    const uuid = server.uuid
-
-    if (this.pendingOAuthFlows.has(uuid)) {
-      return {
-        status: 'pending',
-        configured: true,
-        expiresAt: null,
-        lastRefreshedAt: null,
-        lastRefreshError: null,
-      }
-    }
-
-    const refreshResult = this.oauthRefreshResults.get(uuid)
-
-    if (refreshResult) {
-      const refreshStatus: McpOAuthStatus = refreshResult.succeeded ? 'refresh_succeeded' : 'refresh_failed'
-      const tokens = server.oauth.tokens
-      const expiresAt = (tokens?.expires_in && refreshResult.succeeded)
-        ? refreshResult.timestamp + tokens.expires_in * 1000
-        : null
-
-      if (expiresAt && Date.now() > expiresAt) {
-        return {
-          status: 'expired',
-          configured: true,
-          expiresAt,
-          lastRefreshedAt: refreshResult.timestamp,
-          lastRefreshError: refreshResult.error || null,
-        }
-      }
-
-      if (this.needsReauth.has(uuid)) {
-        return {
-          status: 'needs_reauth',
-          configured: true,
-          expiresAt,
-          lastRefreshedAt: refreshResult.timestamp,
-          lastRefreshError: refreshResult.error || null,
-        }
-      }
-
-      return {
-        status: refreshStatus,
-        configured: true,
-        expiresAt,
-        lastRefreshedAt: refreshResult.timestamp,
-        lastRefreshError: refreshResult.error || null,
-      }
-    }
-
-    if (this.needsReauth.has(uuid)) {
-      return {
-        status: 'needs_reauth',
-        configured: true,
-        expiresAt: null,
-        lastRefreshedAt: null,
-        lastRefreshError: null,
-      }
-    }
-
-    return {
-      status: 'configured',
-      configured: true,
-      expiresAt: null,
-      lastRefreshedAt: null,
-      lastRefreshError: null,
     }
   }
 
-  private resolveCacheInfo = (server: McpServer): McpCacheInfo => {
-    const uuid = server.uuid
+  getStatus = (): McpStatus => {
 
-    if (this.loadingCache.has(uuid)) {
-      return {
-        status: 'loading',
-        cachedAt: null,
-        staleAt: null,
-        invalidatedAt: null,
-      }
-    }
-
-    if (this.invalidatedCache.has(uuid)) {
-      return {
-        status: 'invalidated',
-        cachedAt: null,
-        staleAt: null,
-        invalidatedAt: null,
-      }
-    }
-
-    const cached = this.toolsCache.get(uuid)
-    if (!cached) {
-      return {
-        status: 'loading',
-        cachedAt: null,
-        staleAt: null,
-        invalidatedAt: null,
-      }
-    }
-
-    if (cached.tools === null) {
-      return {
-        status: 'failed',
-        cachedAt: cached.timestamp || null,
-        staleAt: null,
-        invalidatedAt: null,
-      }
-    }
-
-    const now = Date.now()
-    const staleAt = cached.timestamp + this.CACHE_TTL_MS
-    const isStale = now > staleAt
-
-    return {
-      status: isStale ? 'stale' : 'valid',
-      cachedAt: cached.timestamp || null,
-      staleAt,
-      invalidatedAt: null,
-    }
-  }
-
-  getState = (): McpState => {
     const allServers = this.getServers()
-    const entries: McpServerEntry[] = []
+    const statusServers = []
 
     for (const server of allServers) {
-      entries.push({
-        ...server,
-        health: this.resolveHealth(server),
-        tools: this.resolveTools(server),
-        logs: this.logs[server.uuid] || [],
-        lastError: this.lastErrors[server.uuid] || null,
-        oauthState: this.resolveOAuthInfo(server),
-        cacheState: this.resolveCacheInfo(server),
-      })
+      // Skip disabled servers
+      if (server.state === 'disabled') {
+        continue
+      }
+
+      const persistentClient = this.clients.find(c => c.server.uuid === server.uuid)
+      if (persistentClient) {
+        statusServers.push({
+          ...persistentClient.server,
+          tools: persistentClient.tools
+        })
+        continue
+      }
+
+      // Check cache for non-persistent servers
+      const cached = this.toolsCache.get(server.uuid)
+      if (cached) {
+        if (cached.tools !== undefined) {
+          // We have tools (success) or null (error)
+          const tools = Array.isArray(cached.tools?.tools) ? cached.tools.tools : []
+          const toolNames = tools.map((tool: McpSdkTool) => this.getMappedToolName(server, tool.name))
+          statusServers.push({
+            ...server,
+            tools: cached.tools === null ? null : toolNames
+          })
+        }
+      } else {
+        // No cache entry yet - server is starting
+        statusServers.push({
+          ...server,
+          tools: undefined
+        })
+      }
     }
 
-    return { servers: entries }
+    return {
+      servers: statusServers,
+      logs: this.logs
+    }
+  }
+
+  getAllServersWithTools = async (): Promise<McpServerWithTools[]> => {
+    const results: McpServerWithTools[] = []
+    
+    for (const client of this.clients) {
+      try {
+        const tools: McpSdkTools = await this.getCachedTools(client)
+        const mcpTools: McpTool[] = tools.tools.filter((tool: any) => {
+          if (Array.isArray(client.server.toolSelection) && !client.server.toolSelection.includes(tool.name)) {
+            return false
+          } else {
+            return true
+          }
+        }).map((tool: any) => ({
+          name: tool.name,
+          function: this.getMappedToolName(client.server, tool.name),
+          description: tool.description || tool.name
+        }))
+        
+        results.push({
+          ...client.server,
+          tools: mcpTools
+        })
+      } catch (e) {
+        console.error(`[mcp] Failed to get tools from MCP server ${client.server.url}:`, e)
+        results.push({
+          ...client.server,
+          tools: []
+        })
+      }
+    }
+    
+    return results
   }
 
   getServers = (): McpServer[] => {
@@ -627,12 +504,6 @@ export default class Mcp {
       this.monitor?.stop()
       saveSettings(this.app, config)
       this.startConfigMonitor()
-      this.needsReauth.delete(server.uuid)
-      this.oauthRefreshResults.set(server.uuid, {
-        succeeded: true,
-        timestamp: Date.now(),
-      })
-      emitIpcEventToAll('mcp-servers-updated')
     }
 
     // done
@@ -645,11 +516,6 @@ export default class Mcp {
       await client.client.close()
     }
     this.clients = []
-    this.needsReauth.clear()
-    this.pendingOAuthFlows.clear()
-    this.oauthRefreshResults.clear()
-    this.invalidatedCache.clear()
-    this.loadingCache.clear()
     this.invalidateToolsCache()
     this.oauthManager.shutdown()
   }
@@ -749,9 +615,6 @@ export default class Mcp {
 
     if (!client) {
       console.error(`[mcp] Failed to connect to MCP server ${server.url}`)
-      if (server.oauth) {
-        this.needsReauth.add(server.uuid)
-      }
       this.toolsCache.set(server.uuid, {
         tools: null,
         timestamp: 0,
@@ -795,9 +658,6 @@ export default class Mcp {
       server,
       tools: finalToolNames
     })
-    this.needsReauth.delete(server.uuid)
-
-    emitIpcEventToAll('mcp-servers-updated')
 
     // done
     return true
@@ -1125,23 +985,15 @@ export default class Mcp {
       throw new Error(`Tool ${name} not found`)
     }
 
+    // resolve mapped name back to original for the MCP call
     const tool = this.originalToolName(name)
     console.log(`[mcp] Calling MCP tool`, tool, args)
 
-    try {
-      const timeout = client.server.timeout ? client.server.timeout * 1000 : undefined
-      const result = await client.client.callTool({
-        name: tool,
-        arguments: args
-      }, CompatibilityCallToolResultSchema, { signal: abortSignal, ...(timeout ? { timeout } : {}) })
-      
-      this.lastErrors[client.server.uuid] = null
-      return result
-
-    } catch (e) {
-      this.lastErrors[client.server.uuid] = e.message || String(e)
-      throw e
-    }
+    const timeout = client.server.timeout ? client.server.timeout * 1000 : undefined
+    return await client.client.callTool({
+      name: tool,
+      arguments: args
+    }, CompatibilityCallToolResultSchema, { signal: abortSignal, ...(timeout ? { timeout } : {}) })
 
   }
 
@@ -1330,15 +1182,6 @@ export default class Mcp {
   // OAuth delegation methods
   detectOAuth = async (type: 'http' | 'sse', url: string, headers: Record<string, string>) => {
     return this.oauthManager.detectOAuth(type, url, headers)
-  }
-
-  setOAuthPending = (serverUuid: string, pending: boolean): void => {
-    if (pending) {
-      this.pendingOAuthFlows.add(serverUuid)
-    } else {
-      this.pendingOAuthFlows.delete(serverUuid)
-    }
-    emitIpcEventToAll('mcp-servers-updated')
   }
 
   startOAuthFlow = async (type: 'http' | 'sse', url: string, clientMetadata: any, clientCredentials?: { client_id: string; client_secret: string }): Promise<string> => {

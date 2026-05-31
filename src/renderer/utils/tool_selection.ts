@@ -1,8 +1,7 @@
 import { ToolSelection } from 'types/llm'
-import { McpServerEntry, McpTool } from 'types/mcp'
+import { McpServerWithTools, McpTool } from 'types/mcp'
 import { availablePlugins, pluginToolName, pluginTools } from '@services/plugins/plugins'
 import { store } from '@services/store'
-import { useMcpState } from '@composables/useMcpState'
 
 export type ToolStatus = 'all' | 'some' | 'none'
 
@@ -31,7 +30,7 @@ export const pluginStatus = (toolSelection: ToolSelection, pluginName: string): 
   }
 }
 
-export const serverToolsStatus = (allServersWithTools: McpServerEntry[], toolSelection: ToolSelection, server: McpServerEntry): ToolStatus => {
+export const serverToolsStatus = (allServersWithTools: McpServerWithTools[], toolSelection: ToolSelection, server: McpServerWithTools): ToolStatus => {
   if (toolSelection === undefined || toolSelection === null) return 'all'
   if (toolSelection.length === 0) return 'none'
   const toolFunctions = allServersWithTools.find(item => item.uuid === server.uuid).tools.map(tool => tool.function)
@@ -41,7 +40,7 @@ export const serverToolsStatus = (allServersWithTools: McpServerEntry[], toolSel
   return 'some'
 }
 
-export const serverToolStatus = (allServersWithTools: McpServerEntry[], toolSelection: ToolSelection, server: McpServerEntry, tool: McpTool): ToolStatus => {
+export const serverToolStatus = (allServersWithTools: McpServerWithTools[], toolSelection: ToolSelection, server: McpServerWithTools, tool: McpTool): ToolStatus => {
   if (toolSelection === undefined || toolSelection === null) return 'all'
   if (toolSelection.length === 0) return 'none'
   return toolSelection.includes(tool.function) ? 'all' : 'none'
@@ -59,14 +58,20 @@ export const allPluginsTools = async (includeMcp: boolean = false): Promise<Tool
 export const initToolSelectionWithAllTools = async (): Promise<ToolSelection> => {
   const tools: ToolSelection = []
   
+  // Get all plugin tools (excluding MCP plugin)
   const pluginTools = await allPluginsTools(false)
   tools.push(...pluginTools)
   
-  const { getServersWithTools } = useMcpState()
-  for (const server of getServersWithTools()) {
-    for (const tool of server.tools) {
-      tools.push(tool.function)
+  // Get all MCP server tools
+  try {
+    const serversWithTools = await window.api.mcp.getAllServersWithTools()
+    for (const server of serversWithTools) {
+      for (const tool of server.tools) {
+        tools.push(tool.function)
+      }
     }
+  } catch (error) {
+    console.error('Failed to load MCP server tools:', error)
   }
   
   return tools
@@ -137,7 +142,7 @@ export const handlePluginToggle = async (toolSelection: ToolSelection, pluginNam
 
 }
 
-export const handleAllServerToolsToggle = async (toolSelection: ToolSelection, server: McpServerEntry): Promise<ToolSelection> => {
+export const handleAllServerToolsToggle = async (toolSelection: ToolSelection, server: McpServerWithTools): Promise<ToolSelection> => {
   
   if (toolSelection === undefined || toolSelection === null) {
     toolSelection = await initToolSelectionWithAllTools()
@@ -154,7 +159,7 @@ export const handleAllServerToolsToggle = async (toolSelection: ToolSelection, s
 
 }
 
-export const handleServerToolToggle = async (toolSelection: ToolSelection, server: McpServerEntry, tool: McpTool): Promise<ToolSelection> => {
+export const handleServerToolToggle = async (toolSelection: ToolSelection, server: McpServerWithTools, tool: McpTool): Promise<ToolSelection> => {
 
   if (toolSelection === undefined || toolSelection === null) {
     toolSelection = await initToolSelectionWithAllTools()
@@ -255,7 +260,7 @@ export const handleUnselectAllPlugins = async (toolSelection: ToolSelection, vis
 
 }
 
-export const handleSelectAllServerTools = async (toolSelection: ToolSelection, server: McpServerEntry, visibleToolIds?: string[] | null): Promise<ToolSelection> => {
+export const handleSelectAllServerTools = async (toolSelection: ToolSelection, server: McpServerWithTools, visibleToolIds?: string[] | null): Promise<ToolSelection> => {
   if (toolSelection === undefined || toolSelection === null) {
     if (visibleToolIds === null || !visibleToolIds) {
       return null
@@ -280,7 +285,7 @@ export const handleSelectAllServerTools = async (toolSelection: ToolSelection, s
 
 }
 
-export const handleUnselectAllServerTools = async (toolSelection: ToolSelection, server: McpServerEntry, visibleToolIds?: string[] | null): Promise<ToolSelection> => {
+export const handleUnselectAllServerTools = async (toolSelection: ToolSelection, server: McpServerWithTools, visibleToolIds?: string[] | null): Promise<ToolSelection> => {
   if (toolSelection === undefined || toolSelection === null) {
     toolSelection = await initToolSelectionWithAllTools()
   }

@@ -51,6 +51,7 @@ import { DocReposViewParams } from '@/types'
 import ButtonIcon from '@components/ButtonIcon.vue'
 import SpinningIcon from '@components/SpinningIcon.vue'
 import useIpcListener from '@composables/ipc_listener'
+import useWorkspaceSwitch from '@composables/useWorkspaceSwitch'
 import Dialog from '@renderer/utils/dialog'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
@@ -127,18 +128,6 @@ const processAction = async (params: DocReposViewParams) => {
   }
 }
 
-onMounted(async () => {
-  onIpcEvent('docrepo-modified', loadDocRepos)
-  loadDocRepos()
-
-  // Watch for viewParams actions
-  watch(() => props.extra, (params) => {
-    if (params?.action) {
-      processAction(params)
-    }
-  }, { immediate: true })
-})
-
 const loadDocRepos = () => {
   const selectedRepoId = selectedRepo.value?.uuid
   const repos = window.api.docrepo?.list(store.config.workspaceId)
@@ -146,10 +135,27 @@ const loadDocRepos = () => {
   if (selectedRepoId) {
     selectRepo(docRepos.value.find((repo: DocumentBase) => repo.uuid == selectedRepoId))
   } else if (docRepos.value.length > 0) {
-    // Select the first repository if none is currently selected
     selectRepo(docRepos.value[0])
   }
 }
+
+useWorkspaceSwitch('docrepos', {
+  onSwitchComplete: (context) => {
+    console.log('[docrepos] workspace switched, reloading repos for:', context.toWorkspaceId)
+    loadDocRepos()
+  }
+})
+
+onMounted(async () => {
+  onIpcEvent('docrepo-modified', loadDocRepos)
+  loadDocRepos()
+
+  watch(() => props.extra, (params) => {
+    if (params?.action) {
+      processAction(params)
+    }
+  }, { immediate: true })
+})
 
 const selectRepo = (repo: DocumentBase | null) => {
   if (!repo) {

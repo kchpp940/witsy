@@ -145,11 +145,12 @@ export class LlmContext {
         // @ts-expect-error partial mock
         mcp: {
           isAvailable: () => true,
+          getLlmTools: this.mcp?.getLlmTools,
+          originalToolName: (name: string) => this.mcp?.originalToolName(name) ?? name,
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
           callTool: (name: string, parameters: anyDict, signalId?: string) => {
             return this.mcp?.callTool(name, parameters)
           },
-          setOAuthPending: () => {},
         },
 
         // @ts-expect-error partial mock

@@ -158,7 +158,7 @@ import InputObfuscated from '@components/InputObfuscated.vue'
 import Spinner from '@components/Spinner.vue'
 import VariableTable from '@components/VariableTable.vue'
 import Dialog from '@renderer/utils/dialog'
-import { useMcpState } from '@composables/useMcpState'
+import { useMcpServer } from '@composables/mcp'
 import VariableEditor from '@screens/VariableEditor.vue'
 import { t } from '@services/i18n'
 import { store } from '@services/store'
@@ -192,7 +192,12 @@ const oauthConfig = ref(null)
 const showAuthFields = ref(false)
 const oauthClientId = ref('')
 const oauthClientSecret = ref('')
-const oauthMetadata = ref<any>(null)
+const oauthStatus = ref({
+  checking: false,
+  checked: false,
+  required: null,
+  metadata: null
+})
 
 const props = defineProps({
   server: {
@@ -322,82 +327,22 @@ const checkOAuth = async (): Promise<void> => {
 
 const isOauthRequired = async (): Promise<boolean> => {
   if (type.value === 'smithery') return false
-  return useMcpState().isOauthRequired(type.value, url.value, headers.value, oauthConfig.value)
+  return useMcpServer().isOauthRequired(type.value, url.value, headers.value, oauthConfig.value)
 }
 
 const initOauth = async (userInitiated: boolean): Promise<void> => {
-  try {
-    const detectResult = await window.api.mcp.detectOAuth(type.value as 'http' | 'sse', url.value, JSON.parse(JSON.stringify(headers.value)))
-    if (!detectResult.requiresOAuth) {
-      return
-    }
-
-    oauthMetadata.value = detectResult.metadata
-
-    let result = { isConfirmed: true }
-    if (!userInitiated) {
-      result = await Dialog.show({
-        title: t('mcp.serverEditor.oauth.required'),
-        text: t('mcp.serverEditor.oauth.requiredText'),
-        confirmButtonText: t('common.yes'),
-        cancelButtonText: t('common.cancel'),
-        showCancelButton: true
-      })
-    }
-
-    if (result.isConfirmed) {
-      await setupOAuth(userInitiated)
-    }
-  } catch (error) {
-    console.error('Failed to detect OAuth requirement during save:', error)
+  if (await useMcpServer().initOauth(userInitiated, type.value as McpServerType, url.value, headers.value, oauthStatus.value)) {
+    await setupOAuth(userInitiated)
   }
 }
 
 const setupOAuth = async (userInitiated: boolean) => {
-  if (!oauthMetadata.value) {
-    console.error('No OAuth metadata available')
-    return
-  }
-
-  try {
-    await Dialog.show({
-      title: t('mcp.serverEditor.oauth.authorizing'),
-      text: t('mcp.serverEditor.oauth.authorizingText'),
-      confirmButtonText: t('common.ok'),
-    })
-
-    const config = await useMcpState().startOAuthFlow(
-      type.value as McpServerType,
-      url.value,
-      oauthMetadata.value,
-      oauthClientId.value,
-      oauthClientSecret.value,
-      props.server?.uuid
-    )
-
-    await Dialog.show({
-      title: t('mcp.serverEditor.oauth.success'),
-      text: t('mcp.serverEditor.oauth.successText'),
-      confirmButtonText: t('common.ok'),
-    })
-
-    if (config) {
-      oauthConfig.value = config
-      if (!userInitiated) {
-        setTimeout(onSave, 500)
-      }
+  const config = await useMcpServer().setupOAuth(type.value as McpServerType, url.value, oauthStatus.value, oauthClientId.value, oauthClientSecret.value)
+  if (config) {
+    oauthConfig.value = config    
+    if (!userInitiated) {
+      setTimeout(onSave, 500)
     }
-  } catch (error) {
-    console.error('OAuth setup failed:', error)
-    let text = error.message || t('mcp.serverEditor.oauth.errorText')
-    if (text.includes('does not support dynamic client registration')) {
-      text = t('mcp.serverEditor.oauth.dynamicClientRegistrationError')
-    }
-    await Dialog.show({
-      title: t('mcp.serverEditor.oauth.error'),
-      text: text,
-      confirmButtonText: t('common.ok'),
-    })
   }
 }
 

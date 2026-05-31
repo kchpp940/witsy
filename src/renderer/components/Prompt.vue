@@ -213,7 +213,7 @@ import { store } from '@services/store'
 import { ArrowUpIcon, BoxIcon, BrainIcon, ChevronDownIcon, CommandIcon, FeatherIcon, FolderIcon, HeartMinusIcon, HeartPlusIcon, LightbulbIcon, MicIcon, PlusIcon, TelescopeIcon, XIcon, ZapIcon } from 'lucide-vue-next'
 import { extensionToMimeType, mimeTypeToExtension } from 'multi-llm-ts'
 import { Command, CustomInstruction, Expert, MessageExecutionMode } from 'types/index'
-import { McpServerEntry, McpTool } from 'types/mcp'
+import { McpServerWithTools, McpTool } from 'types/mcp'
 import { DocumentBase } from 'types/rag'
 import { Skill } from 'types/skills'
 import { computed, nextTick, onMounted, PropType, ref, watch } from 'vue'
@@ -1199,22 +1199,22 @@ const handleUnselectAllPlugins = async (visibleIds?: string[] | null) => {
   emit('tools-updated', props.chat.tools)
 }
 
-const handleSelectAllServerTools = async (server: McpServerEntry, visibleIds?: string[] | null) => {
+const handleSelectAllServerTools = async (server: McpServerWithTools, visibleIds?: string[] | null) => {
   props.chat.tools = await ts.handleSelectAllServerTools(props.chat.tools, server, visibleIds)
   emit('tools-updated', props.chat.tools)
 }
 
-const handleUnselectAllServerTools = async (server: McpServerEntry, visibleIds?: string[] | null) => {
+const handleUnselectAllServerTools = async (server: McpServerWithTools, visibleIds?: string[] | null) => {
   props.chat.tools = await ts.handleUnselectAllServerTools(props.chat.tools, server, visibleIds)
   emit('tools-updated', props.chat.tools)
 }
 
-const handleAllServerToolsToggle = async (server: McpServerEntry) => {
+const handleAllServerToolsToggle = async (server: McpServerWithTools) => {
   props.chat.tools = await ts.handleAllServerToolsToggle(props.chat.tools, server)
   emit('tools-updated', props.chat.tools)
 }
 
-const handleServerToolToggle = async (server: McpServerEntry, tool: McpTool) => {
+const handleServerToolToggle = async (server: McpServerWithTools, tool: McpTool) => {
   props.chat.tools = await ts.handleServerToolToggle(props.chat.tools, server, tool)
   emit('tools-updated', props.chat.tools)
 }

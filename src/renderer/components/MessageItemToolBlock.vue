@@ -49,12 +49,9 @@ import { computed, onMounted, ref } from 'vue'
 import { t } from '@services/i18n'
 import { kCodeExecutionProxyPluginToolName } from '@services/plugins/code_exec_proxy'
 import { kSearchPluginName } from '@services/plugins/search'
-import { useMcpState } from '@composables/useMcpState'
 import Loader from './Loader.vue'
 import MessageItemSearchToolBlock from './MessageItemSearchToolBlock.vue'
 import PluginIcon from './PluginIcon.vue'
-
-const { originalToolName } = useMcpState()
 
 const props = defineProps({
   toolCall: {
@@ -89,7 +86,7 @@ const name = computed(() => {
 const title = computed(() => {
   if (props.toolCall.status) return props.toolCall.status
   const toolName = actualToolCall.value.function || ''
-  const name = originalToolName(toolName)
+  const name = window.api.mcp.originalToolName(toolName)
   return t('message.toolCall.call', { name })
 })
 
